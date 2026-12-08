@@ -262,8 +262,8 @@ lem VecDeque_own_mono<T0, T1, A0, A1>()
 }
 
 lem foreach_send<T>(t0: thread_id_t, t1: thread_id_t)
-    req type_interp::<T>() &*& is_Send(typeid(T)) == true &*& foreach::<T>(?elems, own(t0));
-    ens type_interp::<T>() &*& foreach::<T>(elems, own(t1));
+    req foreach::<T>(?elems, own(t0)) &*& type_interp::<T>() &*& is_Send(typeid(T)) == true;
+    ens foreach::<T>(elems, own(t1)) &*& type_interp::<T>();
 {
     open foreach(elems, own(t0));
     match elems {
