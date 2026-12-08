@@ -1206,6 +1206,8 @@ lem ZST_array_at_lft__unique<T>(k: lifetime_t, p: *T, n: usize)
 }
 
 pred ParkedArray<T>(f: real, p: *T, n: usize, vs: list<T>) = [f]p[..n] |-> vs;
+pred ParkedArrayAtLft<T>(k: lifetime_t, p: *T, n: usize, vs: list<T>) = array_at_lft::<T>(k, p, n, vs);
+pred ParkedArrayAtLft_<T>(k: lifetime_t, p: *T, n: usize) = array_at_lft_::<T>(k, p, n, _);
 
 pred CopySrcDst_<T>(k: lifetime_t, ptr: *T, src: usize, dst: usize, len: usize; vs: list<option<T>>) =
     if src == dst {
@@ -2589,7 +2591,12 @@ impl<T, A: Allocator> VecDeque<T, A> {
             if head_len > tail_len && new_capacity - old_capacity >= tail_len {
                 // B
                 //@ open RingBuf::<T>(alloc_id.lft, t, buf_ptr, old_capacity, head, len);
+                //@ assert array_at_lft::<T>(alloc_id.lft, buf_ptr + head, head_len, ?front);
+                //@ close ParkedArrayAtLft::<T>(alloc_id.lft, buf_ptr + head, head_len, front);
                 //@ array_at_lft__split::<T>(buf_ptr + old_capacity, tail_len);
+                //@ ptr_add_assoc::<T>(buf_ptr, old_capacity, tail_len);
+                //@ close ParkedArrayAtLft_::<T>(alloc_id.lft, buf_ptr + old_capacity + tail_len, new_cap - old_capacity - tail_len);
+                //@ close ParkedArrayAtLft_::<T>(alloc_id.lft, buf_ptr + tail_len, old_capacity - len);
                 // ignore-tidy-undocumented-unsafe
                 unsafe {
                     self.copy_nonoverlapping(
@@ -2598,13 +2605,14 @@ impl<T, A: Allocator> VecDeque<T, A> {
                         tail_len,
                     );
                 }
+                //@ open ParkedArrayAtLft_::<T>(alloc_id.lft, buf_ptr + tail_len, old_capacity - len);
                 //@ array_at_lft__join::<T>(buf_ptr);
-                //@ assert array_at_lft::<T>(alloc_id.lft, buf_ptr + head, head_len, ?front);
                 //@ assert array_at_lft::<T>(alloc_id.lft, buf_ptr + old_capacity, tail_len, ?back);
+                //@ open ParkedArrayAtLft::<T>(alloc_id.lft, buf_ptr + head, head_len, front);
                 //@ ptr_add_assoc::<T>(buf_ptr, head, head_len);
                 //@ array_at_lft_join::<T>(buf_ptr + head);
                 //@ foreach_append(front, back);
-                //@ ptr_add_assoc::<T>(buf_ptr, old_capacity, tail_len);
+                //@ open ParkedArrayAtLft_::<T>(alloc_id.lft, buf_ptr + old_capacity + tail_len, new_cap - old_capacity - tail_len);
                 //@ close RingBuf::<T>(alloc_id.lft, t, buf_ptr, new_cap, head, len);
             } else {
                 // C
@@ -3516,7 +3524,12 @@ impl<T, A: Allocator> VecDeque<T, A> {
             // There's enough spare capacity to copy the tail to the back (because `tail_len < self.capacity() - target_cap`),
             // and copying the tail should be cheaper than copying the head (because `tail_len <= head_len`).
             //@ open RingBuf::<T>(alloc_id.lft, t, buf_ptr, target_cap, head, len);
+            //@ assert array_at_lft::<T>(alloc_id.lft, buf_ptr + head, head_len, ?front);
+            //@ close ParkedArrayAtLft::<T>(alloc_id.lft, buf_ptr + head, head_len, front);
             //@ array_at_lft__split::<T>(buf_ptr + target_cap, tail_len);
+            //@ ptr_add_assoc::<T>(buf_ptr, target_cap, tail_len);
+            //@ close ParkedArrayAtLft_::<T>(alloc_id.lft, buf_ptr + target_cap + tail_len, cap - target_cap - tail_len);
+            //@ close ParkedArrayAtLft_::<T>(alloc_id.lft, buf_ptr + tail_len, target_cap - len);
             // SAFETY: The old tail and the new tail can't overlap because the head slice lies
             // between them. The head slice ends at `target_cap`, so that's where we copy to.
             unsafe {
@@ -3526,13 +3539,14 @@ impl<T, A: Allocator> VecDeque<T, A> {
                     tail_len,
                 );
             }
+            //@ open ParkedArrayAtLft_::<T>(alloc_id.lft, buf_ptr + tail_len, target_cap - len);
             //@ array_at_lft__join::<T>(buf_ptr);
-            //@ assert array_at_lft::<T>(alloc_id.lft, buf_ptr + head, head_len, ?front);
             //@ assert array_at_lft::<T>(alloc_id.lft, buf_ptr + target_cap, tail_len, ?back);
+            //@ open ParkedArrayAtLft::<T>(alloc_id.lft, buf_ptr + head, head_len, front);
             //@ ptr_add_assoc::<T>(buf_ptr, head, head_len);
             //@ array_at_lft_join::<T>(buf_ptr + head);
             //@ foreach_append(front, back);
-            //@ ptr_add_assoc::<T>(buf_ptr, target_cap, tail_len);
+            //@ open ParkedArrayAtLft_::<T>(alloc_id.lft, buf_ptr + target_cap + tail_len, cap - target_cap - tail_len);
             //@ close RingBuf::<T>(alloc_id.lft, t, buf_ptr, cap, head, len);
         } else {
             // Either there's not enough spare capacity to make the deque contiguous, or the head is shorter than the tail
