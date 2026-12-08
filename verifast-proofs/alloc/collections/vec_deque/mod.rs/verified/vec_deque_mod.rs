@@ -1207,7 +1207,16 @@ lem ZST_array_at_lft__unique<T>(k: lifetime_t, p: *T, n: usize)
 
 pred ParkedArray<T>(f: real, p: *T, n: usize, vs: list<T>) = [f]p[..n] |-> vs;
 pred ParkedArrayAtLft<T>(k: lifetime_t, p: *T, n: usize, vs: list<T>) = array_at_lft::<T>(k, p, n, vs);
-pred ParkedArrayAtLft_<T>(k: lifetime_t, p: *T, n: usize;) = array_at_lft_::<T>(k, p, n, _);
+pred ParkedArrayAtLft_<T>(k: lifetime_t, p: *T, n: usize;) =
+    pointer_within_limits(p) == true &*& array_at_lft_::<T>(k, p, n, _);
+
+lem ParkedArrayAtLft__limits<T>(k: lifetime_t, p: *T, n: usize)
+    req ParkedArrayAtLft_::<T>(k, p, n);
+    ens ParkedArrayAtLft_::<T>(k, p, n) &*& pointer_within_limits(p) == true;
+{
+    open ParkedArrayAtLft_::<T>(k, p, n);
+    close ParkedArrayAtLft_::<T>(k, p, n);
+}
 
 lem array_at_lft_join_exact<T>(k: lifetime_t, p: *T, n1: usize, vs1: list<T>, n2: usize, vs2: list<T>)
     req array_at_lft::<T>(k, p, n1, vs1) &*& array_at_lft::<T>(k, p + n1, n2, vs2);
@@ -1879,13 +1888,19 @@ impl<T, A: Allocator> VecDeque<T, A> {
         unsafe {
             //@ open CopySrcDst_::<T>(alloc_id.lft, buf_ptr, src.0, dst.0, len, vs);
             /*@
-            if src.0 < dst.0 && dst.0 < src.0 + len {
-                std::alloc::Layout_inv(Layout::new::<T>());
-                let d0 = dst.0 - src.0;
-                ptr_add_assoc::<T>(buf_ptr, src.0, d0);
-                ptr_add_assoc::<T>(buf_ptr, src.0, len);
-                mul_mono_l(0, d0, std::mem::size_of::<T>());
-                mul_mono_l(d0, len, std::mem::size_of::<T>());
+            {
+                if src.0 < dst.0 && dst.0 < src.0 + len {
+                    std::alloc::Layout_inv(Layout::new::<T>());
+                    let d0 = dst.0 - src.0;
+                    ptr_add_assoc::<T>(buf_ptr, src.0, d0);
+                    ptr_add_assoc::<T>(buf_ptr, src.0, len);
+                    mul_mono_l(0, d0, std::mem::size_of::<T>());
+                    mul_mono_l(d0, len, std::mem::size_of::<T>());
+                } else if src.0 != dst.0 && (src.0 + len <= dst.0 || dst.0 + len <= src.0) {
+                    ParkedArrayAtLft__limits::<T>(alloc_id.lft, buf_ptr + dst.0, len);
+                } else if dst.0 < src.0 && src.0 < dst.0 + len {
+                    ParkedArrayAtLft__limits::<T>(alloc_id.lft, buf_ptr + dst.0, src.0 - dst.0);
+                }
             }
             @*/
             let src_p = p1.add(src.as_index());
