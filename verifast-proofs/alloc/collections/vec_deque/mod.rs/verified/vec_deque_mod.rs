@@ -2770,12 +2770,12 @@ impl<T, A: Allocator> VecDeque<T, A> {
             }
             (false, true, false) => {
                 // dst before src, src wraps, dst doesn't wrap
+                //@ open RingArc_::<T>(alloc_id.lft, buf_ptr, cap, src.0, len, vs);
+                //@ assert array_at_lft_::<T>(alloc_id.lft, buf_ptr + src.0, src_pre_wrap_len, ?vs1);
+                //@ assert array_at_lft_::<T>(alloc_id.lft, buf_ptr, len - src_pre_wrap_len, ?vs2);
                 /*@
                 {
                     let dist = wrap_sub_fix(dst.0, src.0, cap);
-                    open RingArc_::<T>(alloc_id.lft, buf_ptr, cap, src.0, len, vs);
-                    assert array_at_lft_::<T>(alloc_id.lft, buf_ptr + src.0, src_pre_wrap_len, ?vs1);
-                    assert array_at_lft_::<T>(alloc_id.lft, buf_ptr, len - src_pre_wrap_len, ?vs2);
                     if cap - dist >= len {
                         open ParkedRingArc_::<T>(alloc_id.lft, buf_ptr, cap, dst.0, len);
                         ParkedArrayAtLft__split::<T>(alloc_id.lft, buf_ptr + dst.0, len, src_pre_wrap_len);
@@ -2844,14 +2844,14 @@ impl<T, A: Allocator> VecDeque<T, A> {
             }
             (true, true, false) => {
                 // src before dst, src wraps, dst doesn't wrap
+                //@ open RingArc_::<T>(alloc_id.lft, buf_ptr, cap, src.0, len, vs);
+                //@ assert array_at_lft_::<T>(alloc_id.lft, buf_ptr + src.0, src_pre_wrap_len, ?vs1);
+                //@ assert array_at_lft_::<T>(alloc_id.lft, buf_ptr, len - src_pre_wrap_len, ?vs2);
                 /*@
                 {
                     let dist = wrap_sub_fix(dst.0, src.0, cap);
                     let n2 = len - src_pre_wrap_len;
                     let d2 = dst.0 + src_pre_wrap_len;
-                    open RingArc_::<T>(alloc_id.lft, buf_ptr, cap, src.0, len, vs);
-                    assert array_at_lft_::<T>(alloc_id.lft, buf_ptr + src.0, src_pre_wrap_len, ?vs1);
-                    assert array_at_lft_::<T>(alloc_id.lft, buf_ptr, n2, ?vs2);
                     open ParkedRingArc_::<T>(alloc_id.lft, buf_ptr, cap, n2, dist);
                     if n2 <= d2 {
                         ParkedArrayAtLft__split::<T>(alloc_id.lft, buf_ptr + n2, dist, d2 - n2);
@@ -2902,14 +2902,14 @@ impl<T, A: Allocator> VecDeque<T, A> {
                     }
                 }
                 let delta = dst_pre_wrap_len - src_pre_wrap_len;
+                //@ open RingArc_::<T>(alloc_id.lft, buf_ptr, cap, src.0, len, vs);
+                //@ assert array_at_lft_::<T>(alloc_id.lft, buf_ptr + src.0, src_pre_wrap_len, ?vs1);
+                //@ assert array_at_lft_::<T>(alloc_id.lft, buf_ptr, len - src_pre_wrap_len, ?vs2);
+                //@ array_at_lft__split::<T>(buf_ptr, delta);
+                //@ assert array_at_lft_::<T>(alloc_id.lft, buf_ptr, delta, ?vs2a);
+                //@ assert array_at_lft_::<T>(alloc_id.lft, buf_ptr + delta, len - dst_pre_wrap_len, ?vs2b);
                 /*@
                 {
-                    open RingArc_::<T>(alloc_id.lft, buf_ptr, cap, src.0, len, vs);
-                    assert array_at_lft_::<T>(alloc_id.lft, buf_ptr + src.0, src_pre_wrap_len, ?vs1);
-                    assert array_at_lft_::<T>(alloc_id.lft, buf_ptr, len - src_pre_wrap_len, ?vs2);
-                    array_at_lft__split::<T>(buf_ptr, delta);
-                    assert array_at_lft_::<T>(alloc_id.lft, buf_ptr, delta, ?vs2a);
-                    assert array_at_lft_::<T>(alloc_id.lft, buf_ptr + delta, len - dst_pre_wrap_len, ?vs2b);
                     open ParkedRingArc_::<T>(alloc_id.lft, buf_ptr, cap, dst.0, delta);
                     if src_pre_wrap_len <= delta {
                         ParkedArrayAtLft__split::<T>(alloc_id.lft, buf_ptr + dst.0, delta, src_pre_wrap_len);
@@ -2978,16 +2978,16 @@ impl<T, A: Allocator> VecDeque<T, A> {
                     }
                 }
                 let delta = src_pre_wrap_len - dst_pre_wrap_len;
+                //@ open RingArc_::<T>(alloc_id.lft, buf_ptr, cap, src.0, len, vs);
+                //@ assert array_at_lft_::<T>(alloc_id.lft, buf_ptr + src.0, src_pre_wrap_len, ?vs1);
+                //@ assert array_at_lft_::<T>(alloc_id.lft, buf_ptr, len - src_pre_wrap_len, ?vs2);
+                //@ array_at_lft__split::<T>(buf_ptr + src.0, dst_pre_wrap_len);
+                //@ ptr_add_assoc::<T>(buf_ptr, src.0, dst_pre_wrap_len);
+                //@ assert array_at_lft_::<T>(alloc_id.lft, buf_ptr + src.0, dst_pre_wrap_len, ?vs1a);
+                //@ assert array_at_lft_::<T>(alloc_id.lft, buf_ptr + (cap - delta), delta, ?vs1b);
                 /*@
                 {
                     let n1 = len - src_pre_wrap_len;
-                    open RingArc_::<T>(alloc_id.lft, buf_ptr, cap, src.0, len, vs);
-                    assert array_at_lft_::<T>(alloc_id.lft, buf_ptr + src.0, src_pre_wrap_len, ?vs1);
-                    assert array_at_lft_::<T>(alloc_id.lft, buf_ptr, n1, ?vs2);
-                    array_at_lft__split::<T>(buf_ptr + src.0, dst_pre_wrap_len);
-                    ptr_add_assoc::<T>(buf_ptr, src.0, dst_pre_wrap_len);
-                    assert array_at_lft_::<T>(alloc_id.lft, buf_ptr + src.0, dst_pre_wrap_len, ?vs1a);
-                    assert array_at_lft_::<T>(alloc_id.lft, buf_ptr + (cap - delta), delta, ?vs1b);
                     open ParkedRingArc_::<T>(alloc_id.lft, buf_ptr, cap, n1, delta);
                     if n1 <= delta {
                         ParkedArrayAtLft__split::<T>(alloc_id.lft, buf_ptr + n1, delta, delta - n1);
