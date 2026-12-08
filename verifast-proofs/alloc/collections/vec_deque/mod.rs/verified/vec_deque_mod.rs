@@ -4104,16 +4104,16 @@ impl<T, A: Allocator> VecDeque<T, A> {
     /*@
     ens thread_token(t) &*&
         *self |-> ?self1 &*& VecDeque_raw(t, self1, alloc_id, buf_ptr, cap, head, len0) &*&
-        *written |-> w0 + ?k &*&
+        IterExhausted(t, ?k) &*&
+        *written |-> w0 + k &*&
         0 <= k &*& k <= max_len &*&
         array_at_lft::<T>(alloc_id.lft, buf_ptr + dst.0, k, ?elems) &*&
         foreach(elems, own::<T>(t)) &*&
-        array_at_lft_::<T>(alloc_id.lft, buf_ptr + dst.0 + k, max_len - k, _) &*&
-        IterExhausted(t, k);
+        array_at_lft_::<T>(alloc_id.lft, buf_ptr + dst.0 + k, max_len - k, _);
     @*/
     {
         //@ assert array_at_lft_::<T>(alloc_id.lft, ?dst_ptr, max_len, _);
-        //@ close exists(pair(t, pair(self, pair(dst_ptr, written))));
+        //@ close exists::<pair<thread_id_t, pair<*VecDeque<T, A>, pair<*T, *usize>>>>(pair(t, pair(self, pair(dst_ptr, written))));
         // ignore-tidy-undocumented-unsafe
         unsafe {
             iter_enumerate_for_each_write_iter__VeriFast_wrapper::<T, A, _, _>(
@@ -4218,11 +4218,12 @@ impl<T, A: Allocator> VecDeque<T, A> {
             let w_ret = guard.written;
             //@ close_points_to(&guard);
             //@ assert guard |-> ?g_final;
-            //@ close exists(pair(t, pair(self, pair(g_final, w_ret))));
+            //@ close exists::<pair<thread_id_t, pair<*VecDeque<T, A>, usize>>>(pair(t, pair(self, w_ret)));
+            //@ close exists(g_final);
             unsafe { prep_write_iter_guard_drop__VeriFast_wrapper::<T, A, Guard<'_, T, A>>(); }
             w_ret
         };
-        //@ close exists(pair(t, self));
+        //@ close exists::<pair<thread_id_t, *VecDeque<T, A>>>(pair(t, self));
         unsafe { finish_write_iter_guard_drop__VeriFast_wrapper::<T, A>(); }
         res
     }
@@ -8528,12 +8529,12 @@ req exists::<pair<thread_id_t, pair<*VecDeque<T, A>, pair<*T, *usize>>>>(?args) 
 ens thread_token(fst(args)) &*&
     *fst(snd(args)) |-> ?d1 &*&
     VecDeque_raw(fst(args), d1, alloc_id, buf_ptr, cap, head, len0) &*&
-    *snd(snd(snd(args))) |-> w0 + ?k &*&
+    IterExhausted(fst(args), ?k) &*&
+    *snd(snd(snd(args))) |-> w0 + k &*&
     0 <= k &*& k <= max_len &*&
     array_at_lft::<T>(alloc_id.lft, fst(snd(snd(args))), k, ?elems) &*&
     foreach(elems, own::<T>(fst(args))) &*&
-    array_at_lft_::<T>(alloc_id.lft, fst(snd(snd(args))) + k, max_len - k, _) &*&
-    IterExhausted(fst(args), k);
+    array_at_lft_::<T>(alloc_id.lft, fst(snd(snd(args))) + k, max_len - k, _);
 @*/
 //@ on_unwind_ens false;
 //@ assume_correct
@@ -8581,14 +8582,15 @@ ens thread_token(t) &*&
 
 unsafe fn prep_write_iter_guard_drop__VeriFast_wrapper<T, A: Allocator, G>()
 /*@
-req exists::<pair<thread_id_t, pair<*VecDeque<T, A>, pair<G, usize>>>>(?args) &*&
+req exists::<pair<thread_id_t, pair<*VecDeque<T, A>, usize>>>(?args) &*&
+    exists::<G>(?g_val) &*&
     *fst(snd(args)) |-> ?d0 &*&
     VecDeque_raw(fst(args), d0, ?alloc_id, ?buf_ptr, ?cap, ?head, ?len0) &*&
-    len0 + snd(snd(snd(args))) <= cap;
+    len0 + snd(snd(args)) <= cap;
 @*/
 /*@
-ens <G>.own(fst(args), fst(snd(snd(args)))) &*&
-    WriteIterGuardDropToken::<T, A>(fst(args), fst(snd(args)), alloc_id, buf_ptr, cap, head, len0, snd(snd(snd(args))));
+ens <G>.own(fst(args), g_val) &*&
+    WriteIterGuardDropToken::<T, A>(fst(args), fst(snd(args)), alloc_id, buf_ptr, cap, head, len0, snd(snd(args)));
 @*/
 //@ on_unwind_ens false;
 //@ assume_correct
