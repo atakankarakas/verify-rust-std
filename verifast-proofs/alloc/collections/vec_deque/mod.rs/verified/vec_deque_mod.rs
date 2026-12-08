@@ -1197,6 +1197,8 @@ lem ZST_array_at_lft__unique<T>(k: lifetime_t, p: *T, n: usize)
     u8s_at_lft__to_array_at_lft_::<T>(p, n);
 }
 
+pred ParkedArray<T>(f: real, p: *T, n: usize, vs: list<T>) = [f]p[..n] |-> vs;
+
 pred CopySrcDst_<T>(k: lifetime_t, ptr: *T, src: usize, dst: usize, len: usize; vs: list<option<T>>) =
     if src == dst {
         array_at_lft_::<T>(k, ptr + src, len, vs)
@@ -2337,6 +2339,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
         } else {
             let (left, right) = slice_split_at__VeriFast_wrapper(src, head_room);
             //@ array_split::<T>(src as *T, head_room);
+            //@ close ParkedArray::<T>(fsrc, (src as *T) + head_room, src.len() - head_room, drop(head_room, vs));
             let lp = slice_as_ptr__VeriFast_wrapper(left);
             //@ let k_p1 = begin_lifetime();
             //@ share_VecDeque(k_p1, self);
@@ -2358,6 +2361,8 @@ impl<T, A: Allocator> VecDeque<T, A> {
                 ptr::copy_nonoverlapping(lp, dp1, left.len());
                 //@ close_array_at_lft::<T>(buf_ptr + dst.0);
                 //@ lifetime_token_trade_back(q_lft1, alloc_id.lft);
+                //@ close ParkedArray::<T>(fsrc, src as *T, head_room, take(head_room, vs));
+                //@ open ParkedArray::<T>(fsrc, (src as *T) + head_room, src.len() - head_room, drop(head_room, vs));
                 let rp = slice_as_ptr__VeriFast_wrapper(right);
                 //@ let k_p2 = begin_lifetime();
                 //@ share_VecDeque(k_p2, self);
@@ -2375,6 +2380,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
                 ptr::copy_nonoverlapping(rp, p2, right.len());
                 //@ close_array_at_lft::<T>(buf_ptr);
                 //@ lifetime_token_trade_back(q_lft2, alloc_id.lft);
+                //@ open ParkedArray::<T>(fsrc, src as *T, head_room, take(head_room, vs));
             }
             //@ array_join::<T>(src as *T);
         }
