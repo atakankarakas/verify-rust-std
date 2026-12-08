@@ -583,7 +583,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
     @*/
     /*@
     ens [q]lifetime_token(k) &*&
-        result == std::ptr::slice_from_raw_parts_mut(ptr + range.start, range.end - range.start);
+        result.ptr == ptr + range.start &*& result.len == range.end - range.start;
     @*/
     {
         // SAFETY: Upheld by caller.

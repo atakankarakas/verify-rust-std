@@ -23,6 +23,7 @@ ALLOC_SRC="../../../../../library/alloc/src"
 VF_ORIG="$VERIFAST_HOME/tests/rust/safe_abstraction/vec/original"
 
 stage_tree() {
+  set +x
   local dst="$1"
   mkdir -p "$dst/boxed" "$dst/collections" "$dst/raw_vec" "$dst/vec" "$dst/vec_deque"
   cp lib.rs "$dst/lib.rs"
@@ -48,6 +49,7 @@ stage_tree() {
       *) cp "$f" "$dst/vec/$base" ;;
     esac
   done
+  set -x
 }
 
 stage_tree "$STAGE/original"
@@ -62,7 +64,7 @@ cp verified/vec_deque_mod.rs "$STAGE/verified/vec_deque/mod.rs"
 
 RUSTC_ARGS="--crate-name alloc --edition 2024 --extern safety=$STAGE/libsafety.$SO_EXT"
 
-verifast -verbose 1 -rustc_args "$RUSTC_ARGS" -skip_specless_fns -ignore_unwind_paths -allow_assume "$STAGE/verified/lib.rs" > "$STAGE/vf.log" 2>&1 || { grep -E -A 3 "error(\[E[0-9]+\])?:|Verifying function|0 errors" "$STAGE/vf.log" | tail -n 80; tail -n 30 "$STAGE/vf.log"; exit 1; }
+verifast -verbose 1 -rustc_args "$RUSTC_ARGS" -skip_specless_fns -ignore_unwind_paths -allow_assume "$STAGE/verified/lib.rs" > "$STAGE/vf.log" 2>&1 || { grep -E -A 4 "error(\[E[0-9]+\])?:|Verifying function 'vec_deque|0 errors" "$STAGE/vf.log" | tail -n 80; exit 1; }
 grep -E "Verifying function .*vec_deque|0 errors found" "$STAGE/vf.log" || true
 grep -q "^0 errors found" "$STAGE/vf.log"
 for FN in \
