@@ -1854,100 +1854,125 @@ impl<T, A: Allocator> VecDeque<T, A> {
             //@ lifetime_inclusion_trans(flft, lft_of_type::<A>(), alloc_id.lft);
             //@ let q_lft = lifetime_token_trade(flft, 1/2, alloc_id.lft);
             /*@
-            if std::mem::size_of::<T>() == 0 {
-                array_at_lft__to_u8s_at_lft_::<T>(buf_ptr + src.0, len);
-                assert array_at_lft_::<u8>(alloc_id.lft, (buf_ptr + src.0) as *u8, 0, ?bs_z);
-                close array_::<u8>((buf_ptr + src.0) as *u8, 0, []);
-                close array_::<u8>((buf_ptr + dst.0) as *u8, 0, []);
-                close exists::<option<isize>>(none);
-            } else if src.0 == dst.0 {
-                array_at_lft__to_u8s_at_lft_::<T>(buf_ptr + src.0, len);
-                open_array_at_lft_::<u8>((buf_ptr + src.0) as *u8, q_lft);
-                close exists::<option<isize>>(some(0));
-            } else if src.0 + len <= dst.0 || dst.0 + len <= src.0 {
-                array_at_lft__to_u8s_at_lft_::<T>(buf_ptr + src.0, len);
-                array_at_lft__to_u8s_at_lft_::<T>(buf_ptr + dst.0, len);
-                open_array_at_lft_::<u8>((buf_ptr + src.0) as *u8, q_lft / 2);
-                open_array_at_lft_::<u8>((buf_ptr + dst.0) as *u8, q_lft / 2);
-                close exists::<option<isize>>(none);
-            } else if src.0 < dst.0 {
-                let d = dst.0 - src.0;
-                ptr_add_assoc::<T>(buf_ptr, src.0, len);
-                ptr_add_assoc::<T>(buf_ptr, src.0, d);
-                array_at_lft__to_u8s_at_lft_::<T>(buf_ptr + src.0, len);
-                array_at_lft__to_u8s_at_lft_::<T>(buf_ptr + src.0 + len, d);
-                mul_add_l(len, d, std::mem::size_of::<T>());
-                array_at_lft__join::<u8>((buf_ptr + src.0) as *u8);
-                open_array_at_lft_::<u8>((buf_ptr + src.0) as *u8, q_lft);
-                array__split::<u8>((buf_ptr + src.0) as *u8, len * std::mem::size_of::<T>());
-                close exists::<option<isize>>(some(d));
-            } else {
-                let d = src.0 - dst.0;
-                ptr_add_assoc::<T>(buf_ptr, dst.0, d);
-                ptr_add_assoc::<T>(buf_ptr, dst.0, len);
-                array_at_lft__to_u8s_at_lft_::<T>(buf_ptr + dst.0, d);
-                array_at_lft__to_u8s_at_lft_::<T>(buf_ptr + src.0, len);
-                mul_add_l(d, len, std::mem::size_of::<T>());
-                array_at_lft__join::<u8>((buf_ptr + dst.0) as *u8);
-                open_array_at_lft_::<u8>((buf_ptr + dst.0) as *u8, q_lft);
-                array__split::<u8>((buf_ptr + dst.0) as *u8, d * std::mem::size_of::<T>());
-                close exists::<option<isize>>(some(-d));
+            {
+                if std::mem::size_of::<T>() == 0 {
+                    array_at_lft__to_u8s_at_lft_::<T>(buf_ptr + src.0, len);
+                    assert array_at_lft_::<u8>(alloc_id.lft, (buf_ptr + src.0) as *u8, 0, ?bs_z);
+                    close array_::<u8>((buf_ptr + src.0) as *u8, 0, []);
+                    close array_::<u8>((buf_ptr + dst.0) as *u8, 0, []);
+                    close exists::<option<isize>>(none);
+                } else if src.0 == dst.0 {
+                    array_at_lft__to_u8s_at_lft_::<T>(buf_ptr + src.0, len);
+                    open_array_at_lft_::<u8>((buf_ptr + src.0) as *u8, q_lft);
+                    close exists::<option<isize>>(some(0));
+                } else if src.0 + len <= dst.0 || dst.0 + len <= src.0 {
+                    array_at_lft__to_u8s_at_lft_::<T>(buf_ptr + src.0, len);
+                    array_at_lft__to_u8s_at_lft_::<T>(buf_ptr + dst.0, len);
+                    open_array_at_lft_::<u8>((buf_ptr + src.0) as *u8, q_lft / 2);
+                    open_array_at_lft_::<u8>((buf_ptr + dst.0) as *u8, q_lft / 2);
+                    close exists::<option<isize>>(none);
+                } else if src.0 < dst.0 {
+                    let d = dst.0 - src.0;
+                    let sz = std::mem::size_of::<T>();
+                    ptr_add_assoc::<T>(buf_ptr, src.0, len);
+                    ptr_add_assoc::<T>(buf_ptr, src.0, d);
+                    array_at_lft__to_u8s_at_lft_::<T>(buf_ptr + src.0, len);
+                    assert array_at_lft_::<u8>(alloc_id.lft, (buf_ptr + src.0) as *u8, len * sz, ?bs_src);
+                    array_at_lft__to_u8s_at_lft_::<T>(buf_ptr + src.0 + len, d);
+                    assert array_at_lft_::<u8>(alloc_id.lft, (buf_ptr + src.0 + len) as *u8, d * sz, ?bs_gap);
+                    mul_add_l(len, d, sz);
+                    array_at_lft__join::<u8>((buf_ptr + src.0) as *u8);
+                    open_array_at_lft_::<u8>((buf_ptr + src.0) as *u8, q_lft);
+                    array__split::<u8>((buf_ptr + src.0) as *u8, len * sz);
+                    take_append(len * sz, bs_src, bs_gap);
+                    drop_append(len * sz, bs_src, bs_gap);
+                    close exists::<option<isize>>(some(d));
+                } else {
+                    let d = src.0 - dst.0;
+                    let sz = std::mem::size_of::<T>();
+                    ptr_add_assoc::<T>(buf_ptr, dst.0, d);
+                    ptr_add_assoc::<T>(buf_ptr, dst.0, len);
+                    array_at_lft__to_u8s_at_lft_::<T>(buf_ptr + dst.0, d);
+                    assert array_at_lft_::<u8>(alloc_id.lft, (buf_ptr + dst.0) as *u8, d * sz, ?bs_gap);
+                    array_at_lft__to_u8s_at_lft_::<T>(buf_ptr + src.0, len);
+                    assert array_at_lft_::<u8>(alloc_id.lft, (buf_ptr + src.0) as *u8, len * sz, ?bs_src);
+                    mul_add_l(d, len, sz);
+                    array_at_lft__join::<u8>((buf_ptr + dst.0) as *u8);
+                    open_array_at_lft_::<u8>((buf_ptr + dst.0) as *u8, q_lft);
+                    array__split::<u8>((buf_ptr + dst.0) as *u8, d * sz);
+                    take_append(d * sz, bs_gap, bs_src);
+                    drop_append(d * sz, bs_gap, bs_src);
+                    close exists::<option<isize>>(some(-d));
+                }
             }
             @*/
             ptr::copy(src_p, dst_p, len);
             /*@
-            if std::mem::size_of::<T>() == 0 {
-                open array_::<u8>((buf_ptr + src.0) as *u8, 0, _);
-                open array_::<u8>((buf_ptr + dst.0) as *u8, 0, _);
-                if src.0 == dst.0 {
+            {
+                if std::mem::size_of::<T>() == 0 {
+                    open array_::<u8>((buf_ptr + src.0) as *u8, 0, _);
+                    open array_::<u8>((buf_ptr + dst.0) as *u8, 0, _);
+                    ptr_add_aligned::<T>(buf_ptr, src.0);
+                    ptr_add_aligned::<T>(buf_ptr, dst.0);
+                    if src.0 == dst.0 {
+                        u8s_at_lft__to_array_at_lft_::<T>(buf_ptr + dst.0, len);
+                    } else if src.0 + len <= dst.0 || dst.0 + len <= src.0 {
+                        leak array_at_lft_::<T>(alloc_id.lft, buf_ptr + dst.0, len, _);
+                        close array_at_lft_::<u8>(alloc_id.lft, (buf_ptr + src.0) as *u8, 0, []);
+                        u8s_at_lft__to_array_at_lft_::<T>(buf_ptr + src.0, len);
+                        u8s_at_lft__to_array_at_lft_::<T>(buf_ptr + dst.0, len);
+                    } else if src.0 < dst.0 {
+                        leak array_at_lft_::<T>(alloc_id.lft, buf_ptr + src.0 + len, dst.0 - src.0, _);
+                        close array_at_lft_::<u8>(alloc_id.lft, (buf_ptr + src.0) as *u8, 0, []);
+                        u8s_at_lft__to_array_at_lft_::<T>(buf_ptr + src.0, dst.0 - src.0);
+                        u8s_at_lft__to_array_at_lft_::<T>(buf_ptr + dst.0, len);
+                    } else {
+                        leak array_at_lft_::<T>(alloc_id.lft, buf_ptr + dst.0, src.0 - dst.0, _);
+                        ptr_add_aligned::<T>(buf_ptr, dst.0 + len);
+                        close array_at_lft_::<u8>(alloc_id.lft, (buf_ptr + dst.0 + len) as *u8, 0, []);
+                        u8s_at_lft__to_array_at_lft_::<T>(buf_ptr + dst.0 + len, src.0 - dst.0);
+                        u8s_at_lft__to_array_at_lft_::<T>(buf_ptr + dst.0, len);
+                    }
+                } else if src.0 == dst.0 {
+                    close_array_at_lft_::<u8>((buf_ptr + src.0) as *u8);
                     u8s_at_lft__to_array_at_lft_::<T>(buf_ptr + dst.0, len);
                 } else if src.0 + len <= dst.0 || dst.0 + len <= src.0 {
-                    leak array_at_lft_::<T>(alloc_id.lft, buf_ptr + dst.0, len, _);
-                    close array_at_lft_::<u8>(alloc_id.lft, (buf_ptr + src.0) as *u8, 0, []);
+                    close_array_at_lft_::<u8>((buf_ptr + src.0) as *u8);
+                    close_array_at_lft_::<u8>((buf_ptr + dst.0) as *u8);
                     u8s_at_lft__to_array_at_lft_::<T>(buf_ptr + src.0, len);
                     u8s_at_lft__to_array_at_lft_::<T>(buf_ptr + dst.0, len);
                 } else if src.0 < dst.0 {
-                    leak array_at_lft_::<T>(alloc_id.lft, buf_ptr + src.0 + len, dst.0 - src.0, _);
-                    close array_at_lft_::<u8>(alloc_id.lft, (buf_ptr + src.0) as *u8, 0, []);
-                    u8s_at_lft__to_array_at_lft_::<T>(buf_ptr + src.0, dst.0 - src.0);
+                    let d = dst.0 - src.0;
+                    let sz = std::mem::size_of::<T>();
+                    assert ((buf_ptr + src.0) as *u8)[..d * sz] |-?-> ?bs_l;
+                    assert ((buf_ptr + dst.0) as *u8)[..len * sz] |-?-> ?bs_r;
+                    mul_add_l(d, len, sz);
+                    array__join::<u8>((buf_ptr + src.0) as *u8);
+                    close_array_at_lft_::<u8>((buf_ptr + src.0) as *u8);
+                    array_at_lft__split::<u8>((buf_ptr + src.0) as *u8, d * sz);
+                    drop_append(d * sz, bs_l, bs_r);
+                    ptr_add_aligned::<T>(buf_ptr, src.0);
+                    ptr_add_aligned::<T>(buf_ptr, dst.0);
+                    u8s_at_lft__to_array_at_lft_::<T>(buf_ptr + src.0, d);
                     u8s_at_lft__to_array_at_lft_::<T>(buf_ptr + dst.0, len);
                 } else {
-                    leak array_at_lft_::<T>(alloc_id.lft, buf_ptr + dst.0, src.0 - dst.0, _);
-                    close array_at_lft_::<u8>(alloc_id.lft, (buf_ptr + dst.0 + len) as *u8, 0, []);
-                    u8s_at_lft__to_array_at_lft_::<T>(buf_ptr + dst.0 + len, src.0 - dst.0);
+                    let d = src.0 - dst.0;
+                    let sz = std::mem::size_of::<T>();
+                    assert ((buf_ptr + dst.0) as *u8)[..len * sz] |-?-> ?bs_l;
+                    assert ((buf_ptr + dst.0 + len) as *u8)[..d * sz] |-?-> ?bs_r;
+                    mul_add_l(len, d, sz);
+                    array__join::<u8>((buf_ptr + dst.0) as *u8);
+                    close_array_at_lft_::<u8>((buf_ptr + dst.0) as *u8);
+                    array_at_lft__split::<u8>((buf_ptr + dst.0) as *u8, len * sz);
+                    take_append(len * sz, bs_l, bs_r);
+                    ptr_add_aligned::<T>(buf_ptr, dst.0);
+                    ptr_add_aligned::<T>(buf_ptr, dst.0 + len);
                     u8s_at_lft__to_array_at_lft_::<T>(buf_ptr + dst.0, len);
+                    u8s_at_lft__to_array_at_lft_::<T>(buf_ptr + dst.0 + len, d);
                 }
-            } else if src.0 == dst.0 {
-                close_array_at_lft_::<u8>((buf_ptr + src.0) as *u8);
-                u8s_at_lft__to_array_at_lft_::<T>(buf_ptr + dst.0, len);
-            } else if src.0 + len <= dst.0 || dst.0 + len <= src.0 {
-                close_array_at_lft_::<u8>((buf_ptr + src.0) as *u8);
-                close_array_at_lft_::<u8>((buf_ptr + dst.0) as *u8);
-                u8s_at_lft__to_array_at_lft_::<T>(buf_ptr + src.0, len);
-                u8s_at_lft__to_array_at_lft_::<T>(buf_ptr + dst.0, len);
-            } else if src.0 < dst.0 {
-                let d = dst.0 - src.0;
-                let sz = std::mem::size_of::<T>();
-                mul_add_l(d, len, sz);
-                array__join::<u8>((buf_ptr + src.0) as *u8);
-                close_array_at_lft_::<u8>((buf_ptr + src.0) as *u8);
-                array_at_lft__split::<u8>((buf_ptr + src.0) as *u8, d * sz);
-                ptr_add_aligned::<T>(buf_ptr, dst.0);
-                u8s_at_lft__to_array_at_lft_::<T>(buf_ptr + src.0, d);
-                u8s_at_lft__to_array_at_lft_::<T>(buf_ptr + dst.0, len);
-            } else {
-                let d = src.0 - dst.0;
-                let sz = std::mem::size_of::<T>();
-                mul_add_l(len, d, sz);
-                array__join::<u8>((buf_ptr + dst.0) as *u8);
-                close_array_at_lft_::<u8>((buf_ptr + dst.0) as *u8);
-                array_at_lft__split::<u8>((buf_ptr + dst.0) as *u8, len * sz);
-                ptr_add_aligned::<T>(buf_ptr, dst.0 + len);
-                u8s_at_lft__to_array_at_lft_::<T>(buf_ptr + dst.0, len);
-                u8s_at_lft__to_array_at_lft_::<T>(buf_ptr + dst.0 + len, d);
+                lifetime_token_trade_back(q_lft, alloc_id.lft);
+                close CopyResult_::<T>(alloc_id.lft, buf_ptr, src.0, dst.0, len, vs);
             }
-            lifetime_token_trade_back(q_lft, alloc_id.lft);
-            close CopyResult_::<T>(alloc_id.lft, buf_ptr, src.0, dst.0, len, vs);
             @*/
         }
     }
@@ -2556,11 +2581,13 @@ impl<T, A: Allocator> VecDeque<T, A> {
                 //@ array_at_lft_to_array_at_lft_::<T>(buf_ptr + head);
                 //@ ptr_add_assoc::<T>(buf_ptr, head, head_len);
                 /*@
-                if old_capacity <= new_head.0 {
-                    array_at_lft__split::<T>(buf_ptr + old_capacity, new_head.0 - old_capacity);
-                    ptr_add_assoc::<T>(buf_ptr, old_capacity, new_head.0 - old_capacity);
+                {
+                    if old_capacity <= new_head.0 {
+                        array_at_lft__split::<T>(buf_ptr + old_capacity, new_head.0 - old_capacity);
+                        ptr_add_assoc::<T>(buf_ptr, old_capacity, new_head.0 - old_capacity);
+                    }
+                    close CopySrcDst_::<T>(alloc_id.lft, buf_ptr, head, new_head.0, head_len, map(some, front));
                 }
-                close CopySrcDst_::<T>(alloc_id.lft, buf_ptr, head, new_head.0, head_len, map(some, front));
                 @*/
                 // ignore-tidy-undocumented-unsafe
                 unsafe {
@@ -2580,11 +2607,13 @@ impl<T, A: Allocator> VecDeque<T, A> {
                 //@ open CopyResult_::<T>(alloc_id.lft, buf_ptr, head, new_head.0, head_len, map(some, front));
                 //@ array_at_lft__to_array_at_lft::<T>(buf_ptr + new_head.0, front);
                 /*@
-                if old_capacity <= new_head.0 {
-                    array_at_lft__join::<T>(buf_ptr + head);
+                {
+                    if old_capacity <= new_head.0 {
+                        array_at_lft__join::<T>(buf_ptr + head);
+                    }
+                    ptr_add_assoc::<T>(buf_ptr, tail_len, old_capacity - len);
+                    array_at_lft__join::<T>(buf_ptr + tail_len);
                 }
-                ptr_add_assoc::<T>(buf_ptr, tail_len, old_capacity - len);
-                array_at_lft__join::<T>(buf_ptr + tail_len);
                 @*/
                 //@ assert *self |-> ?self_c1;
                 //@ open VecDeque_raw(t, self_c1, alloc_id, buf_ptr, new_cap, head, len);
@@ -3456,11 +3485,13 @@ impl<T, A: Allocator> VecDeque<T, A> {
             //@ array_at_lft_to_array_at_lft_::<T>(buf_ptr + head);
             //@ ptr_add_assoc::<T>(buf_ptr, head, head_len);
             /*@
-            if target_cap <= old_head.0 {
-                array_at_lft__split::<T>(buf_ptr + target_cap, old_head.0 - target_cap);
-                ptr_add_assoc::<T>(buf_ptr, target_cap, old_head.0 - target_cap);
+            {
+                if target_cap <= old_head.0 {
+                    array_at_lft__split::<T>(buf_ptr + target_cap, old_head.0 - target_cap);
+                    ptr_add_assoc::<T>(buf_ptr, target_cap, old_head.0 - target_cap);
+                }
+                close CopySrcDst_::<T>(alloc_id.lft, buf_ptr, head, old_head.0, head_len, map(some, front));
             }
-            close CopySrcDst_::<T>(alloc_id.lft, buf_ptr, head, old_head.0, head_len, map(some, front));
             @*/
             // ignore-tidy-undocumented-unsafe
             unsafe {
@@ -3478,11 +3509,13 @@ impl<T, A: Allocator> VecDeque<T, A> {
                 //@ open CopyResult_::<T>(alloc_id.lft, buf_ptr, head, old_head.0, head_len, map(some, front));
                 //@ array_at_lft__to_array_at_lft::<T>(buf_ptr + old_head.0, front);
                 /*@
-                if target_cap <= old_head.0 {
-                    array_at_lft__join::<T>(buf_ptr + head);
+                {
+                    if target_cap <= old_head.0 {
+                        array_at_lft__join::<T>(buf_ptr + head);
+                    }
+                    ptr_add_assoc::<T>(buf_ptr, tail_len, target_cap - len);
+                    array_at_lft__join::<T>(buf_ptr + tail_len);
                 }
-                ptr_add_assoc::<T>(buf_ptr, tail_len, target_cap - len);
-                array_at_lft__join::<T>(buf_ptr + tail_len);
                 @*/
                 //@ assert *self |-> ?self_c1;
                 //@ open VecDeque_raw(t, self_c1, alloc_id, buf_ptr, cap, head, len);
