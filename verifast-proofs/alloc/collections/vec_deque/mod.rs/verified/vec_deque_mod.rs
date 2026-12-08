@@ -780,6 +780,22 @@ fix wrapping_add_usize(a: usize, b: usize) -> usize {
     if a + b <= usize::MAX { a + b } else { a + b - usize::MAX - 1 }
 }
 
+lem mul_add_l(a: int, b: int, c: int)
+    req 0 <= b;
+    ens (a + b) * c == a * c + b * c;
+{
+    if b > 0 {
+        mul_add_l(a, b - 1, c);
+    }
+}
+
+lem ptr_add_assoc<T>(p: *T, a: int, b: int)
+    req 0 <= b;
+    ens (p + a) + b == p + (a + b);
+{
+    mul_add_l(a, b, std::mem::size_of::<T>());
+}
+
 lem array_at_lft_snoc<T>(k: lifetime_t, p: *T, n: usize)
     req array_at_lft::<T>(k, p, n, ?elems) &*& points_to_at_lft::<T>(k, p + n, ?x) &*& pointer_within_limits(p + n + 1) == true;
     ens array_at_lft::<T>(k, p, n + 1, append(elems, [x]));
@@ -897,13 +913,14 @@ lem RingBuf_insert_back_slot<T>(lft: lifetime_t, t: thread_id_t, ptr: *T, cap: u
     } else {
         if head + len < cap {
             assert idx == head + len;
-            assert (ptr + head) + len == ptr + (head + len);
+            ptr_add_assoc::<T>(ptr, head, len);
             assert array_at_lft(lft, ptr + head, len, ?vs);
             array_at_lft_snoc::<T>(lft, ptr + head, len);
             close own::<T>(t)(elem);
             close foreach([], own::<T>(t));
             close foreach([elem], own::<T>(t));
             foreach_append(vs, [elem]);
+            ptr_add_assoc::<T>(ptr + head, len, 1);
             close RingBuf::<T>(lft, t, ptr, cap, head, len + 1);
         } else if head + len == cap {
             close array_at_lft::<T>(lft, ptr + 1, 0, []);
@@ -919,6 +936,7 @@ lem RingBuf_insert_back_slot<T>(lft: lifetime_t, t: thread_id_t, ptr: *T, cap: u
             close foreach([], own::<T>(t));
             close foreach([elem], own::<T>(t));
             foreach_append(back, [elem]);
+            ptr_add_assoc::<T>(ptr, head + len - cap, 1);
             close RingBuf::<T>(lft, t, ptr, cap, head, len + 1);
         }
     }
@@ -965,12 +983,14 @@ lem RingBuf_extract_front_slot<T>(lft: lifetime_t, t: thread_id_t, ptr: *T, cap:
         if old_head == 0 {
             open array_at_lft_::<T>(lft, ptr, 0, _);
             array_at_lft__pop_last::<T>(lft, ptr + len, cap - len);
+            ptr_add_assoc::<T>(ptr, len, cap - len - 1);
             close RingBuf_front_hole::<T>(lft, t, ptr, cap, old_head, new_head, len);
         } else if old_head + len <= cap {
             array_at_lft__pop_last::<T>(lft, ptr, old_head);
             close RingBuf_front_hole::<T>(lft, t, ptr, cap, old_head, new_head, len);
         } else {
             array_at_lft__pop_last::<T>(lft, ptr + (old_head + len - cap), cap - len);
+            ptr_add_assoc::<T>(ptr, old_head + len - cap, cap - len - 1);
             close RingBuf_front_hole::<T>(lft, t, ptr, cap, old_head, new_head, len);
         }
     }
@@ -1033,6 +1053,7 @@ lem RingBuf_insert_front_slot<T>(lft: lifetime_t, t: thread_id_t, ptr: *T, cap: 
         close RingBuf::<T>(lft, t, ptr, cap, 0, len + 1);
         ZST_RingBuf_rehead::<T>(lft, t, ptr, cap, 0, new_head, len + 1);
     } else if old_head == 0 {
+        ptr_add_assoc::<T>(ptr, cap - 1, 1);
         if len == 0 {
             open array_at_lft::<T>(lft, ptr, 0, _);
             open foreach([], own::<T>(t));
@@ -1053,12 +1074,16 @@ lem RingBuf_insert_front_slot<T>(lft: lifetime_t, t: thread_id_t, ptr: *T, cap: 
         }
     } else if old_head + len <= cap {
         assert array_at_lft(lft, ptr + old_head, len, ?vs);
+        ptr_add_assoc::<T>(ptr, old_head - 1, 1);
         close array_at_lft::<T>(lft, ptr + (old_head - 1), len + 1, cons(elem, vs));
         close own::<T>(t)(elem);
         close foreach(cons(elem, vs), own::<T>(t));
+        ptr_add_assoc::<T>(ptr, old_head - 1, len + 1);
+        ptr_add_assoc::<T>(ptr, old_head, len);
         close RingBuf::<T>(lft, t, ptr, cap, old_head - 1, len + 1);
     } else {
         assert array_at_lft(lft, ptr + old_head, cap - old_head, ?front);
+        ptr_add_assoc::<T>(ptr, old_head - 1, 1);
         close array_at_lft::<T>(lft, ptr + (old_head - 1), cap - (old_head - 1), cons(elem, front));
         close own::<T>(t)(elem);
         close foreach(cons(elem, front), own::<T>(t));
