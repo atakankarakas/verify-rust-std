@@ -2017,6 +2017,7 @@ pred RotateLeftCtx<T>(is_zst: bool, lft: lifetime_t, t: thread_id_t, ptr: *T, ca
 lem rotate_left_prep<T>(is_zst: bool, lft: lifetime_t, t: thread_id_t, ptr: *T, cap: usize, head: usize, len: usize, mid: usize)
     req is_zst == (std::mem::size_of::<T>() == 0) &*&
         (if is_zst { cap == usize::MAX } else { cap <= isize::MAX }) &*&
+        (if cap == 0 { head == 0 } else { 0 <= head &*& head < cap }) &*&
         0 <= mid &*& mid * 2 <= len &*& len <= cap &*&
         RingBuf::<T>(lft, t, ptr, cap, head, len);
     ens WrapCopySrcDstOpt_::<T>(is_zst, lft, ptr, cap, head, wrap_idx(wrapping_add_usize(head, len), cap), mid, ?vs) &*&
