@@ -1839,6 +1839,16 @@ impl<T, A: Allocator> VecDeque<T, A> {
         //@ end_share_VecDeque(self);
         // SAFETY: Upheld by caller.
         unsafe {
+            //@ open CopySrcDst_::<T>(alloc_id.lft, buf_ptr, src.0, dst.0, len, vs);
+            /*@
+            if src.0 < dst.0 && dst.0 < src.0 + len {
+                let d0 = dst.0 - src.0;
+                ptr_add_assoc::<T>(buf_ptr, src.0, d0);
+                ptr_add_assoc::<T>(buf_ptr, src.0, len);
+                mul_mono_l(0, d0, std::mem::size_of::<T>());
+                mul_mono_l(d0, len, std::mem::size_of::<T>());
+            }
+            @*/
             let src_p = p1.add(src.as_index());
             //@ let k_p2 = begin_lifetime();
             //@ share_VecDeque(k_p2, self);
@@ -1852,7 +1862,6 @@ impl<T, A: Allocator> VecDeque<T, A> {
             //@ end_lifetime(k_p2);
             //@ end_share_VecDeque(self);
             let dst_p = p2.add(dst.as_index());
-            //@ open CopySrcDst_::<T>(alloc_id.lft, buf_ptr, src.0, dst.0, len, vs);
             //@ lifetime_inclusion_trans(flft, lft_of_type::<A>(), alloc_id.lft);
             //@ let q_lft = lifetime_token_trade(flft, 1/2, alloc_id.lft);
             /*@
