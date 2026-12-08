@@ -2491,15 +2491,15 @@ lem ZST_RingBuf_append<T>(lft: lifetime_t, t: thread_id_t, ptr: *T, cap: usize, 
         leak array_at_lft_::<T>(lft, ptr + (head + len0 - cap), cap - len0, _);
         assert array_at_lft(lft, ptr, head + len0 - cap, ?back0);
         assert array_at_lft(lft, ptr + head, cap - head, ?front0);
-        array_at_lft_join_exact::<T>(lft, ptr, cap - head, front0, head + len0 - cap, back0);
+        array_at_lft_join(ptr);
         foreach_append(front0, back0);
     }
     assert array_at_lft(lft, ptr, len0, ?all0);
     open ParkedArrayAtLft::<T>(lft, ptr, k, es);
-    array_at_lft_join_exact::<T>(lft, ptr, len0, all0, k, es);
-    foreach_append(all0, es);
+    array_at_lft_join(ptr);
+    foreach_append(es, all0);
     let new_len = len0 + k;
-    let all1 = append(all0, es);
+    let all1 = append(es, all0);
     if head + new_len <= cap {
         close array_at_lft_::<u8>(lft, ptr as *u8, 0, []);
         u8s_at_lft__to_array_at_lft_::<T>(ptr, head);
@@ -2543,10 +2543,8 @@ lem write_iter_nowrap_prep<T>(is_zst: bool, lft: lifetime_t, t: thread_id_t, ptr
         WriteIterNoWrapCtx::<T>(is_zst, lft, t, ptr, cap, head, len0, dst_idx, len);
 {
     if is_zst {
-        open RingBuf::<T>(lft, t, ptr, cap, head, len0);
         close array_at_lft_::<u8>(lft, ptr as *u8, 0, []);
         u8s_at_lft__to_array_at_lft_::<T>(ptr + dst_idx, len);
-        close RingBuf::<T>(lft, t, ptr, cap, head, len0);
         close WriteIterNoWrapCtx::<T>(true, lft, t, ptr, cap, head, len0, dst_idx, len);
     } else {
         open RingBuf::<T>(lft, t, ptr, cap, head, len0);
@@ -2611,6 +2609,7 @@ lem write_iter_nowrap_finish<T>(is_zst: bool, lft: lifetime_t, t: thread_id_t, p
         foreach_append(vs0, es);
         ptr_add_assoc::<T>(ptr, dst_idx, k);
         ptr_add_assoc::<T>(ptr + dst_idx, k, len - k);
+        ptr_add_assoc::<T>(ptr, dst_idx, len);
         array_at_lft__join::<T>(ptr + dst_idx + k);
         ptr_add_assoc::<T>(ptr, head, len0 + k);
         close RingBuf::<T>(lft, t, ptr, cap, head, len0 + k);
@@ -2621,6 +2620,7 @@ lem write_iter_nowrap_finish<T>(is_zst: bool, lft: lifetime_t, t: thread_id_t, p
         foreach_append(back0, es);
         ptr_add_assoc::<T>(ptr, dst_idx, k);
         ptr_add_assoc::<T>(ptr + dst_idx, k, len - k);
+        ptr_add_assoc::<T>(ptr, dst_idx, len);
         array_at_lft__join::<T>(ptr + dst_idx + k);
         close RingBuf::<T>(lft, t, ptr, cap, head, len0 + k);
     }
@@ -2658,10 +2658,8 @@ lem write_iter_wrap_prep<T>(is_zst: bool, lft: lifetime_t, t: thread_id_t, ptr: 
         WriteIterWrapS1::<T>(is_zst, lft, t, ptr, cap, head, len0, dst_idx, len);
 {
     if is_zst {
-        open RingBuf::<T>(lft, t, ptr, cap, head, len0);
         close array_at_lft_::<u8>(lft, ptr as *u8, 0, []);
         u8s_at_lft__to_array_at_lft_::<T>(ptr + dst_idx, cap - dst_idx);
-        close RingBuf::<T>(lft, t, ptr, cap, head, len0);
         close WriteIterWrapS1::<T>(true, lft, t, ptr, cap, head, len0, dst_idx, len);
     } else {
         open RingBuf::<T>(lft, t, ptr, cap, head, len0);
@@ -2692,10 +2690,8 @@ lem write_iter_wrap_mid<T>(is_zst: bool, lft: lifetime_t, t: thread_id_t, ptr: *
     if is_zst {
         leak array_at_lft_::<T>(lft, ptr + dst_idx + k1, hr - k1, _);
         ZST_RingBuf_append::<T>(lft, t, ptr, cap, head, len0, k1);
-        open RingBuf::<T>(lft, t, ptr, cap, head, len0 + k1);
         close array_at_lft_::<u8>(lft, ptr as *u8, 0, []);
         u8s_at_lft__to_array_at_lft_::<T>(ptr + 0, rem);
-        close RingBuf::<T>(lft, t, ptr, cap, head, len0 + k1);
         close WriteIterWrapS2::<T>(true, lft, t, ptr, cap, head, len0, dst_idx, len, k1);
     } else {
         assert array_at_lft::<T>(lft, ptr + head, len0, ?vs0);
