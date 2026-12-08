@@ -3391,7 +3391,8 @@ impl<T, A: Allocator> VecDeque<T, A> {
             //@ close WrapCopyResultOpt_::<T>(true, alloc_id.lft, buf_ptr, cap, s0, d0, len, vs);
             return;
         }
-        if unsafe { src.eq_wrapped__VeriFast_wrapper(&dst) } {
+        let dst_ref = &dst;
+        if unsafe { src.eq_wrapped__VeriFast_wrapper(dst_ref) } {
             //@ open WrapCopySrcDstOpt_::<T>(false, alloc_id.lft, buf_ptr, cap, s0, d0, len, vs);
             //@ open WrapCopySrcDst_::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len, vs);
             //@ close WrapCopyResult_::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len, vs);
