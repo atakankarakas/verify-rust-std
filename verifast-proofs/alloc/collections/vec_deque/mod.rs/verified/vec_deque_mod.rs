@@ -1245,8 +1245,8 @@ pred CopyResult_<T>(k: lifetime_t, ptr: *T, src: usize, dst: usize, len: usize, 
         array_at_lft_::<T>(k, ptr + dst, len, vs) &*&
         array_at_lft_::<T>(k, ptr + src, len, _)
     } else if src < dst {
-        array_at_lft_::<T>(k, ptr + src, dst - src, _) &*&
-        array_at_lft_::<T>(k, ptr + dst, len, vs)
+        array_at_lft_::<T>(k, ptr + dst, len, vs) &*&
+        array_at_lft_::<T>(k, ptr + src, dst - src, _)
     } else {
         array_at_lft_::<T>(k, ptr + dst, len, vs) &*&
         array_at_lft_::<T>(k, ptr + dst + len, src - dst, _)
