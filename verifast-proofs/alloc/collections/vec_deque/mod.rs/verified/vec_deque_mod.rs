@@ -2135,6 +2135,9 @@ lem rotate_right_prep<T>(is_zst: bool, lft: lifetime_t, t: thread_id_t, ptr: *T,
         close RotateRightCtx::<T>(true, lft, t, ptr, cap, head, new_head, len, k, []);
     } else if k == 0 {
         open RingBuf::<T>(lft, t, ptr, cap, head, len);
+        if head + len < cap {
+            ptr_add_assoc::<T>(ptr, head, len);
+        }
         close array_at_lft_::<T>(lft, ptr + src_idx, 0, []);
         close RingArc_::<T>(lft, ptr, cap, src_idx, 0, []);
         close RingBuf::<T>(lft, t, ptr, cap, head, len);
