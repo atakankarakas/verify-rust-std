@@ -71,8 +71,18 @@ for FN in \
   "vec_deque::index::wrap_index" \
   "vec_deque::index::WrappedIndex::as_index" \
   "vec_deque::VecDeque::<T, A>::ptr" \
+  "vec_deque::VecDeque::<T, A>::capacity" \
+  "vec_deque::VecDeque::<T, A>::len" \
+  "vec_deque::VecDeque::<T, A>::is_empty" \
+  "vec_deque::VecDeque::<T, A>::is_full" \
+  "vec_deque::VecDeque::<T, A>::wrap_add" \
+  "vec_deque::VecDeque::<T, A>::to_wrapped_index" \
+  "vec_deque::VecDeque::<T, A>::wrap_sub" \
   "vec_deque::VecDeque::<T, A>::buffer_read" \
+  "vec_deque::VecDeque::<T, A>::buffer_write" \
   "vec_deque::VecDeque::<T, A>::buffer_range" \
+  "vec_deque::VecDeque::<T, A>::push_unchecked" \
+  "vec_deque::VecDeque::<T, A>::push_front_unchecked" \
   "vec_deque::VecDeque::<T, A>::from_contiguous_raw_parts_in"; do
   grep -qF "Verifying function '$FN'" "$STAGE/vf.log" || { echo "MISSING VERIFIED FN: $FN"; exit 1; }
 done
