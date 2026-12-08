@@ -30,7 +30,7 @@ use crate::vec::Vec;
 //@ use raw_vec::{RawVec, RawVec_share_};
 //@ use std::option::Option;
 //@ use std::ops::Range;
-//@ use vec_deque::index::WrappedIndex;
+//@ use vec_deque::index::{WrappedIndex, open_WrappedIndex_own, close_WrappedIndex_own};
 
 #[macro_use]
 mod macros;
@@ -1466,9 +1466,9 @@ impl<T, A: Allocator> VecDeque<T, A> {
     /*@
     safety_proof {
         open <VecDeque<T, A>>.share(?k, _t, self);
-        open <WrappedIndex>.own(_t, idx);
+        open_WrappedIndex_own(_t, idx);
         let r = call();
-        close <WrappedIndex>.own(_t, r);
+        close_WrappedIndex_own(_t, r);
     }
     @*/
     {
@@ -1498,7 +1498,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
     safety_proof {
         open <VecDeque<T, A>>.share(?k, _t, self);
         let r = call();
-        close <WrappedIndex>.own(_t, r);
+        close_WrappedIndex_own(_t, r);
     }
     @*/
     {
@@ -1535,9 +1535,9 @@ impl<T, A: Allocator> VecDeque<T, A> {
     /*@
     safety_proof {
         open <VecDeque<T, A>>.share(?k, _t, self);
-        open <WrappedIndex>.own(_t, idx);
+        open_WrappedIndex_own(_t, idx);
         let r = call();
-        close <WrappedIndex>.own(_t, r);
+        close_WrappedIndex_own(_t, r);
     }
     @*/
     {
@@ -5200,6 +5200,20 @@ mod index {
     {
         open WrappedIndex_own(t0, v);
         close WrappedIndex_own(t1, v);
+    }
+
+    lem open_WrappedIndex_own(t: thread_id_t, v: WrappedIndex)
+        req <WrappedIndex>.own(t, v);
+        ens 0 <= v.0 &*& v.0 <= usize::MAX;
+    {
+        open <WrappedIndex>.own(t, v);
+    }
+
+    lem close_WrappedIndex_own(t: thread_id_t, v: WrappedIndex)
+        req 0 <= v.0 &*& v.0 <= usize::MAX;
+        ens <WrappedIndex>.own(t, v);
+    {
+        close <WrappedIndex>.own(t, v);
     }
     @*/
 
