@@ -2550,7 +2550,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
         // can't use is_contiguous() because the capacity is already updated.
         //@ assert *self |-> ?self_a;
         //@ VecDeque_raw_inv2();
-        let rhs_val;
+        let mut rhs_val;
         //@ open_points_to(self);
         //@ let h_ref = precreate_ref(&(*self).head);
         //@ init_ref_readonly(h_ref, 1/2);
@@ -2665,7 +2665,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
             //@ open [?fhe]VecDeque_frac_borrow_content::<T, A>(self, fin_h, len)();
             //@ let h_ref_e = precreate_ref(&(*self).head);
             //@ init_ref_readonly(h_ref_e, 1/2);
-            let c_e1;
+            let mut c_e1;
             let head_lt_cap = wrapped_index_lt_usize__VeriFast_wrapper(
                 &self.head,
                 {
@@ -3461,7 +3461,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
         //@ VecDeque_raw_inv2();
         // Moral equivalent of self.head + self.len <= target_cap. Won't overflow
         // because `self.len <= target_cap`.
-        let rhs_val;
+        let mut rhs_val;
         //@ open_points_to(self);
         //@ let h_ref = precreate_ref(&(*self).head);
         //@ init_ref_readonly(h_ref, 1/2);
