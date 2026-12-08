@@ -64,8 +64,8 @@ cp verified/vec_deque_mod.rs "$STAGE/verified/vec_deque/mod.rs"
 
 RUSTC_ARGS="--crate-name alloc --edition 2024 --extern safety=$STAGE/libsafety.$SO_EXT"
 set +x
-echo "=== VF26.10 RSSPEC CHEATSHEET ==="
-grep -rn -A 5 -E "fn (cast_slice|copy|copy_nonoverlapping|from_raw_parts|from_raw_parts_mut|drop_in_place|swap|write|read)\b" "$VERIFAST_HOME/bin/rust/" 2>/dev/null | head -n 90 || true
+echo "=== VF26.10 RSSPEC ptr::copy & slice ==="
+sed -n '545,605p;770,805p' "$VERIFAST_HOME/bin/rust/std/lib.rsspec" 2>/dev/null || true
 echo "=== END CHEATSHEET ==="
 set -x
 

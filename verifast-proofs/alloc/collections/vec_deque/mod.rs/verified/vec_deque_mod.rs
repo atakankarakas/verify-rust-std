@@ -26,7 +26,7 @@ use crate::collections::{TryReserveError, TryReserveErrorKind};
 use crate::raw_vec::RawVec;
 use crate::vec::Vec;
 
-//@ use std::alloc::{alloc_id_t, Allocator, Layout};
+//@ use std::alloc::{alloc_id_t, alloc_block_in, Allocator, Layout};
 //@ use raw_vec::{RawVec, RawVec_share_};
 //@ use std::option::Option;
 //@ use std::ops::Range;
@@ -583,7 +583,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
     @*/
     /*@
     ens [q]lifetime_token(k) &*&
-        result as *T == ptr + range.start;
+        result as *T == ptr + range.start &*& result.len() == range.end - range.start;
     @*/
     {
         // SAFETY: Upheld by caller.
