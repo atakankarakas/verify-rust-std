@@ -2727,9 +2727,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
             //@ end_ref_readonly(h_ref_e);
             //@ close [fhe]VecDeque_frac_borrow_content::<T, A>(self, fin_h, len)();
             //@ close_frac_borrow(fhe, VecDeque_frac_borrow_content(self, fin_h, len));
-            let ok = if head_lt_cap {
-                true
-            } else {
+            if !head_lt_cap {
                 //@ let self_ref_e2 = precreate_ref(self);
                 //@ init_ref_VecDeque_k(k_e, self_ref_e2);
                 //@ open_frac_borrow(k_e, ref_initialized_(self_ref_e2), 1/2);
@@ -2737,13 +2735,12 @@ impl<T, A: Allocator> VecDeque<T, A> {
                 let c_e2 = self.capacity();
                 //@ close [fe2]ref_initialized_::<VecDeque<T, A>>(self_ref_e2)();
                 //@ close_frac_borrow(fe2, ref_initialized_(self_ref_e2));
-                c_e2 == 0
-            };
+                if !(c_e2 == 0) {
+                    unsafe { core::hint::unreachable_unchecked(); }
+                }
+            }
             //@ end_lifetime(k_e);
             //@ end_share_VecDeque(self);
-            if !ok {
-                unsafe { core::hint::unreachable_unchecked(); }
-            }
         }
     }
 
