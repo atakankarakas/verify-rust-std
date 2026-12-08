@@ -4544,6 +4544,12 @@ mod index {
     pub(super) fn wrap_index(logical_index: usize, capacity: usize) -> WrappedIndex
     //@ req true;
     //@ ens result.0 == (if logical_index >= capacity { logical_index - capacity } else { logical_index });
+    /*@
+    safety_proof {
+        let r = call();
+        close <WrappedIndex>.own(_t, r);
+    }
+    @*/
     {
         debug_assert!(
             (logical_index == 0 && capacity == 0)
@@ -4574,6 +4580,12 @@ mod index {
         pub(super) fn from_arbitrary_number(index: usize) -> Self
         //@ req true;
         //@ ens result.0 == index;
+        /*@
+        safety_proof {
+            let r = call();
+            close <WrappedIndex>.own(_t, r);
+        }
+        @*/
         {
             Self(index)
         }
@@ -4601,6 +4613,12 @@ mod index {
         pub(super) const fn zero() -> Self
         //@ req true;
         //@ ens result.0 == 0;
+        /*@
+        safety_proof {
+            let r = call();
+            close <WrappedIndex>.own(_t, r);
+        }
+        @*/
         {
             Self(0)
         }
@@ -4609,6 +4627,13 @@ mod index {
         pub(super) fn abs_diff(self, other: Self) -> usize
         //@ req 0 <= self.0 &*& self.0 <= usize::MAX &*& 0 <= other.0 &*& other.0 <= usize::MAX;
         //@ ens result == (if self.0 >= other.0 { self.0 - other.0 } else { other.0 - self.0 });
+        /*@
+        safety_proof {
+            open <WrappedIndex>.own(_t, self);
+            open <WrappedIndex>.own(_t, other);
+            call();
+        }
+        @*/
         {
             super::usize_abs_diff__VeriFast_wrapper(self.0, other.0)
         }
@@ -4617,6 +4642,12 @@ mod index {
         pub(super) fn as_index(self) -> usize
         //@ req 0 <= self.0 &*& self.0 <= usize::MAX;
         //@ ens result == self.0;
+        /*@
+        safety_proof {
+            open <WrappedIndex>.own(_t, self);
+            call();
+        }
+        @*/
         {
             self.0
         }
@@ -4625,6 +4656,12 @@ mod index {
         pub(super) fn is_zero(self) -> bool
         //@ req 0 <= self.0 &*& self.0 <= usize::MAX;
         //@ ens result == (self.0 == 0);
+        /*@
+        safety_proof {
+            open <WrappedIndex>.own(_t, self);
+            call();
+        }
+        @*/
         {
             self.0 == 0
         }
