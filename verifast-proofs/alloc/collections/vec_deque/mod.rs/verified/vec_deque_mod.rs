@@ -1186,6 +1186,17 @@ lem ptr_add_aligned<T>(p: *T, off: i32)
     div_rem_nonneg_unique((p + off) as usize, al, q_p + off * q_sz, 0);
 }
 
+lem ZST_array_at_lft__unique<T>(k: lifetime_t, p: *T, n: usize)
+    req std::mem::size_of::<T>() == 0 &*& array_at_lft_::<T>(k, p, n, ?vs);
+    ens array_at_lft_::<T>(k, p, n, vs) &*& vs == vals__of_u8s_::<T>([], n);
+{
+    array_at_lft__to_u8s_at_lft_::<T>(p, n);
+    assert array_at_lft_::<u8>(k, p as *u8, 0, ?bs);
+    open array_at_lft_::<u8>(k, p as *u8, 0, bs);
+    close array_at_lft_::<u8>(k, p as *u8, 0, []);
+    u8s_at_lft__to_array_at_lft_::<T>(p, n);
+}
+
 pred CopySrcDst_<T>(k: lifetime_t, ptr: *T, src: usize, dst: usize, len: usize; vs: list<option<T>>) =
     if src == dst {
         array_at_lft_::<T>(k, ptr + src, len, vs)
@@ -1921,6 +1932,14 @@ impl<T, A: Allocator> VecDeque<T, A> {
                 if std::mem::size_of::<T>() == 0 {
                     open array_::<u8>((buf_ptr + src.0) as *u8, 0, _);
                     open array_::<u8>((buf_ptr + dst.0) as *u8, 0, _);
+                    if src.0 != dst.0 && (src.0 + len <= dst.0 || dst.0 + len <= src.0) {
+                        array_at_lft__to_u8s_at_lft_::<T>(buf_ptr + src.0, len);
+                        assert array_at_lft_::<u8>(alloc_id.lft, (buf_ptr + src.0) as *u8, 0, ?bs_z1);
+                        open array_at_lft_::<u8>(alloc_id.lft, (buf_ptr + src.0) as *u8, 0, bs_z1);
+                        ZST_array_at_lft__unique::<T>(alloc_id.lft, buf_ptr + dst.0, len);
+                        close array_at_lft_::<u8>(alloc_id.lft, (buf_ptr + src.0) as *u8, 0, []);
+                        u8s_at_lft__to_array_at_lft_::<T>(buf_ptr + src.0, len);
+                    }
                 } else if src.0 == dst.0 {
                     close_array_at_lft_::<u8>((buf_ptr + src.0) as *u8);
                     u8s_at_lft__to_array_at_lft_::<T>(buf_ptr + dst.0, len);
