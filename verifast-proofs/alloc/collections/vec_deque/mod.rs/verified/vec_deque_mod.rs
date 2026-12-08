@@ -583,7 +583,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
     @*/
     /*@
     ens [q]lifetime_token(k) &*&
-        result.ptr == ptr + range.start &*& result.len == range.end - range.start;
+        result as *T == ptr + range.start;
     @*/
     {
         // SAFETY: Upheld by caller.

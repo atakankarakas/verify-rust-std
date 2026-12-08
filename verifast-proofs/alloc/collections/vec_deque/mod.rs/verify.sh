@@ -63,6 +63,11 @@ cp verified/raw_vec_mod.rs "$STAGE/verified/raw_vec/mod.rs"
 cp verified/vec_deque_mod.rs "$STAGE/verified/vec_deque/mod.rs"
 
 RUSTC_ARGS="--crate-name alloc --edition 2024 --extern safety=$STAGE/libsafety.$SO_EXT"
+set +x
+echo "=== VF26.10 RSSPEC CHEATSHEET ==="
+grep -rn -A 5 -E "fn (cast_slice|copy|copy_nonoverlapping|from_raw_parts|from_raw_parts_mut|drop_in_place|swap|write|read)\b" "$VERIFAST_HOME/bin/rust/" 2>/dev/null | head -n 90 || true
+echo "=== END CHEATSHEET ==="
+set -x
 
 verifast -verbose 1 -rustc_args "$RUSTC_ARGS" -skip_specless_fns -ignore_unwind_paths -allow_assume "$STAGE/verified/lib.rs" > "$STAGE/vf.log" 2>&1 || { grep -E -A 4 "error(\[E[0-9]+\])?:|Verifying function 'vec_deque|0 errors" "$STAGE/vf.log" | tail -n 80; exit 1; }
 grep -E "Verifying function .*vec_deque|0 errors found" "$STAGE/vf.log" || true
