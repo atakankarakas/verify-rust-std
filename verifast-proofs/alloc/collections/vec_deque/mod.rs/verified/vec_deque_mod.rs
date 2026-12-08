@@ -1261,6 +1261,370 @@ pred CopyResult_<T>(k: lifetime_t, ptr: *T, src: usize, dst: usize, len: usize, 
         ParkedArrayAtLft_::<T>(k, ptr + dst + len, src - dst)
     };
 
+lem my_append_assoc<T>(xs: list<T>, ys: list<T>, zs: list<T>)
+    req true;
+    ens append(append(xs, ys), zs) == append(xs, append(ys, zs));
+{
+    match xs {
+        nil => {}
+        cons(x, xs0) => { my_append_assoc(xs0, ys, zs); }
+    }
+}
+
+lem my_map_append<A, B>(f: fix(A, B), xs: list<A>, ys: list<A>)
+    req true;
+    ens map(f, append(xs, ys)) == append(map(f, xs), map(f, ys));
+{
+    match xs {
+        nil => {}
+        cons(x, xs0) => { my_map_append(f, xs0, ys); }
+    }
+}
+
+lem my_map_take_drop<A, B>(f: fix(A, B), n: i32, xs: list<A>)
+    req 0 <= n &*& n <= length(xs);
+    ens take(n, map(f, xs)) == map(f, take(n, xs)) &*& drop(n, map(f, xs)) == map(f, drop(n, xs));
+{
+    match xs {
+        nil => {}
+        cons(x, xs0) => {
+            if n > 0 { my_map_take_drop(f, n - 1, xs0); }
+        }
+    }
+}
+
+lem my_length_map<A, B>(f: fix(A, B), xs: list<A>)
+    req true;
+    ens length(map(f, xs)) == length(xs);
+{
+    match xs {
+        nil => {}
+        cons(x, xs0) => { my_length_map(f, xs0); }
+    }
+}
+
+lem my_take_append_le<T>(n: i32, xs: list<T>, ys: list<T>)
+    req 0 <= n &*& n <= length(xs);
+    ens take(n, append(xs, ys)) == take(n, xs) &*& drop(n, append(xs, ys)) == append(drop(n, xs), ys);
+{
+    match xs {
+        nil => {}
+        cons(x, xs0) => {
+            if n > 0 { my_take_append_le(n - 1, xs0, ys); }
+        }
+    }
+}
+
+lem my_take_append_ge<T>(n: i32, xs: list<T>, ys: list<T>)
+    req length(xs) <= n &*& n <= length(xs) + length(ys);
+    ens take(n, append(xs, ys)) == append(xs, take(n - length(xs), ys)) &*& drop(n, append(xs, ys)) == drop(n - length(xs), ys);
+{
+    match xs {
+        nil => {}
+        cons(x, xs0) => { my_take_append_ge(n - 1, xs0, ys); }
+    }
+}
+
+lem ParkedArrayAtLft__split<T>(k: lifetime_t, p: *T, n: usize, m: usize)
+    req ParkedArrayAtLft_::<T>(k, p, n) &*& 0 <= m &*& m <= n;
+    ens ParkedArrayAtLft_::<T>(k, p, m) &*& ParkedArrayAtLft_::<T>(k, p + m, n - m);
+{
+    open ParkedArrayAtLft_::<T>(k, p, n);
+    array_at_lft__split::<T>(p, m);
+    close ParkedArrayAtLft_::<T>(k, p, m);
+    close ParkedArrayAtLft_::<T>(k, p + m, n - m);
+}
+
+lem ParkedArrayAtLft__join<T>(k: lifetime_t, p: *T, n1: usize, n2: usize)
+    req ParkedArrayAtLft_::<T>(k, p, n1) &*& ParkedArrayAtLft_::<T>(k, p + n1, n2);
+    ens ParkedArrayAtLft_::<T>(k, p, n1 + n2);
+{
+    open ParkedArrayAtLft_::<T>(k, p, n1);
+    open ParkedArrayAtLft_::<T>(k, p + n1, n2);
+    array_at_lft__join::<T>(p);
+    close ParkedArrayAtLft_::<T>(k, p, n1 + n2);
+}
+
+lem ParkedArrayAtLft__drop_empty<T>(k: lifetime_t, p: *T)
+    req ParkedArrayAtLft_::<T>(k, p, 0);
+    ens true;
+{
+    open ParkedArrayAtLft_::<T>(k, p, 0);
+    open array_at_lft_::<T>(k, p, 0, _);
+}
+
+fix wrap_idx_fix(i: usize, cap: usize) -> usize {
+    if i >= cap { i - cap } else { i }
+}
+
+fix wrap_sub_fix(dst: usize, src: usize, cap: usize) -> usize {
+    if dst >= src { dst - src } else { cap - (src - dst) }
+}
+
+pred RingArc_<T>(k: lifetime_t, ptr: *T, cap: usize, start: usize, n: usize; vs: list<option<T>>) =
+    0 <= start &*& (if cap == 0 { start == 0 } else { start < cap }) &*& 0 <= n &*& n <= cap &*&
+    if start + n <= cap {
+        array_at_lft_::<T>(k, ptr + start, n, vs)
+    } else {
+        array_at_lft_::<T>(k, ptr + start, cap - start, ?front) &*&
+        array_at_lft_::<T>(k, ptr, start + n - cap, ?back) &*&
+        vs == append(front, back)
+    };
+
+pred ParkedRingArc_<T>(k: lifetime_t, ptr: *T, cap: usize, start: usize, n: usize;) =
+    0 <= start &*& (if cap == 0 { start == 0 } else { start < cap }) &*& 0 <= n &*& n <= cap &*&
+    if start + n <= cap {
+        ParkedArrayAtLft_::<T>(k, ptr + start, n)
+    } else {
+        ParkedArrayAtLft_::<T>(k, ptr + start, cap - start) &*&
+        ParkedArrayAtLft_::<T>(k, ptr, start + n - cap)
+    };
+
+pred WrapCopySrcDst_<T>(k: lifetime_t, ptr: *T, cap: usize, src: usize, dst: usize, len: usize; vs: list<option<T>>) =
+    0 <= src &*& 0 <= dst &*& 0 <= len &*& len <= cap &*&
+    (if cap == 0 { src == 0 &*& dst == 0 } else { src < cap &*& dst < cap }) &*&
+    if src == dst || len == 0 {
+        RingArc_::<T>(k, ptr, cap, src, len, vs)
+    } else if wrap_sub_fix(dst, src, cap) >= len && cap - wrap_sub_fix(dst, src, cap) >= len {
+        RingArc_::<T>(k, ptr, cap, src, len, vs) &*&
+        ParkedRingArc_::<T>(k, ptr, cap, dst, len)
+    } else if wrap_sub_fix(dst, src, cap) < len {
+        RingArc_::<T>(k, ptr, cap, src, len, vs) &*&
+        ParkedRingArc_::<T>(k, ptr, cap, wrap_idx_fix(src + len, cap), wrap_sub_fix(dst, src, cap))
+    } else {
+        ParkedRingArc_::<T>(k, ptr, cap, dst, cap - wrap_sub_fix(dst, src, cap)) &*&
+        RingArc_::<T>(k, ptr, cap, src, len, vs)
+    };
+
+pred WrapCopyResult_<T>(k: lifetime_t, ptr: *T, cap: usize, src: usize, dst: usize, len: usize, vs: list<option<T>>) =
+    0 <= src &*& 0 <= dst &*& 0 <= len &*& len <= cap &*&
+    (if cap == 0 { src == 0 &*& dst == 0 } else { src < cap &*& dst < cap }) &*&
+    if src == dst || len == 0 {
+        RingArc_::<T>(k, ptr, cap, src, len, vs)
+    } else if wrap_sub_fix(dst, src, cap) >= len && cap - wrap_sub_fix(dst, src, cap) >= len {
+        RingArc_::<T>(k, ptr, cap, dst, len, vs) &*&
+        ParkedRingArc_::<T>(k, ptr, cap, src, len)
+    } else if wrap_sub_fix(dst, src, cap) < len {
+        ParkedRingArc_::<T>(k, ptr, cap, src, wrap_sub_fix(dst, src, cap)) &*&
+        RingArc_::<T>(k, ptr, cap, dst, len, vs)
+    } else {
+        RingArc_::<T>(k, ptr, cap, dst, len, vs) &*&
+        ParkedRingArc_::<T>(k, ptr, cap, wrap_idx_fix(dst + len, cap), cap - wrap_sub_fix(dst, src, cap))
+    };
+
+pred WrapCopySrcDstOpt_<T>(k: lifetime_t, ptr: *T, cap: usize, src: usize, dst: usize, len: usize; vs: list<option<T>>) =
+    if std::mem::size_of::<T>() == 0 {
+        vs == []
+    } else {
+        WrapCopySrcDst_::<T>(k, ptr, cap, src, dst, len, vs)
+    };
+
+pred WrapCopyResultOpt_<T>(k: lifetime_t, ptr: *T, cap: usize, src: usize, dst: usize, len: usize, vs: list<option<T>>) =
+    if std::mem::size_of::<T>() == 0 {
+        true
+    } else {
+        WrapCopyResult_::<T>(k, ptr, cap, src, dst, len, vs)
+    };
+
+lem RingArc__split<T>(k: lifetime_t, ptr: *T, cap: usize, start: usize, n: usize, m: usize)
+    req std::mem::size_of::<T>() != 0 &*& 0 < cap &*& 0 < m &*& m < n &*&
+        RingArc_::<T>(k, ptr, cap, start, n, ?vs);
+    ens RingArc_::<T>(k, ptr, cap, start, m, take(m, vs)) &*&
+        RingArc_::<T>(k, ptr, cap, wrap_idx_fix(start + m, cap), n - m, drop(m, vs)) &*&
+        length(vs) == n;
+{
+    open RingArc_::<T>(k, ptr, cap, start, n, vs);
+    if start + n <= cap {
+        array_at_lft__split::<T>(ptr + start, m);
+        ptr_add_assoc::<T>(ptr, start, m);
+        close RingArc_::<T>(k, ptr, cap, start, m, take(m, vs));
+        close RingArc_::<T>(k, ptr, cap, start + m, n - m, drop(m, vs));
+    } else {
+        assert array_at_lft_::<T>(k, ptr + start, cap - start, ?front);
+        assert array_at_lft_::<T>(k, ptr, start + n - cap, ?back);
+        if start + m < cap {
+            array_at_lft__split::<T>(ptr + start, m);
+            ptr_add_assoc::<T>(ptr, start, m);
+            my_take_append_le(m, front, back);
+            close RingArc_::<T>(k, ptr, cap, start, m, take(m, vs));
+            close RingArc_::<T>(k, ptr, cap, start + m, n - m, drop(m, vs));
+        } else if start + m == cap {
+            take_append(cap - start, front, back);
+            drop_append(cap - start, front, back);
+            close RingArc_::<T>(k, ptr, cap, start, m, front);
+            close RingArc_::<T>(k, ptr, cap, 0, n - m, back);
+        } else {
+            let m2 = start + m - cap;
+            array_at_lft__split::<T>(ptr, m2);
+            my_take_append_ge(m, front, back);
+            close RingArc_::<T>(k, ptr, cap, start, m, append(front, take(m2, back)));
+            close RingArc_::<T>(k, ptr, cap, m2, n - m, drop(m2, back));
+        }
+    }
+}
+
+lem RingArc__join<T>(k: lifetime_t, ptr: *T, cap: usize, start: usize, n1: usize, n2: usize)
+    req std::mem::size_of::<T>() != 0 &*& 0 < cap &*& 0 < n1 &*& 0 < n2 &*& n1 + n2 <= cap &*&
+        RingArc_::<T>(k, ptr, cap, start, n1, ?vs1) &*&
+        RingArc_::<T>(k, ptr, cap, wrap_idx_fix(start + n1, cap), n2, ?vs2);
+    ens RingArc_::<T>(k, ptr, cap, start, n1 + n2, append(vs1, vs2));
+{
+    open RingArc_::<T>(k, ptr, cap, start, n1, vs1);
+    open RingArc_::<T>(k, ptr, cap, wrap_idx_fix(start + n1, cap), n2, vs2);
+    if start + n1 + n2 <= cap {
+        ptr_add_assoc::<T>(ptr, start, n1);
+        array_at_lft__join::<T>(ptr + start);
+        close RingArc_::<T>(k, ptr, cap, start, n1 + n2, append(vs1, vs2));
+    } else if start + n1 < cap {
+        assert array_at_lft_::<T>(k, ptr + start + n1, cap - (start + n1), ?f2);
+        assert array_at_lft_::<T>(k, ptr, start + n1 + n2 - cap, ?b2);
+        ptr_add_assoc::<T>(ptr, start, n1);
+        array_at_lft__join::<T>(ptr + start);
+        my_append_assoc(vs1, f2, b2);
+        close RingArc_::<T>(k, ptr, cap, start, n1 + n2, append(vs1, vs2));
+    } else if start + n1 == cap {
+        close RingArc_::<T>(k, ptr, cap, start, n1 + n2, append(vs1, vs2));
+    } else {
+        assert array_at_lft_::<T>(k, ptr + start, cap - start, ?f1);
+        assert array_at_lft_::<T>(k, ptr, start + n1 - cap, ?b1);
+        array_at_lft__join::<T>(ptr);
+        my_append_assoc(f1, b1, vs2);
+        close RingArc_::<T>(k, ptr, cap, start, n1 + n2, append(vs1, vs2));
+    }
+}
+
+lem ParkedRingArc__split<T>(k: lifetime_t, ptr: *T, cap: usize, start: usize, n: usize, m: usize)
+    req std::mem::size_of::<T>() != 0 &*& 0 < cap &*& 0 < m &*& m < n &*&
+        ParkedRingArc_::<T>(k, ptr, cap, start, n);
+    ens ParkedRingArc_::<T>(k, ptr, cap, start, m) &*&
+        ParkedRingArc_::<T>(k, ptr, cap, wrap_idx_fix(start + m, cap), n - m);
+{
+    open ParkedRingArc_::<T>(k, ptr, cap, start, n);
+    if start + n <= cap {
+        ParkedArrayAtLft__split::<T>(k, ptr + start, n, m);
+        ptr_add_assoc::<T>(ptr, start, m);
+        close ParkedRingArc_::<T>(k, ptr, cap, start, m);
+        close ParkedRingArc_::<T>(k, ptr, cap, start + m, n - m);
+    } else if start + m < cap {
+        ParkedArrayAtLft__split::<T>(k, ptr + start, cap - start, m);
+        ptr_add_assoc::<T>(ptr, start, m);
+        close ParkedRingArc_::<T>(k, ptr, cap, start, m);
+        close ParkedRingArc_::<T>(k, ptr, cap, start + m, n - m);
+    } else if start + m == cap {
+        close ParkedRingArc_::<T>(k, ptr, cap, start, m);
+        close ParkedRingArc_::<T>(k, ptr, cap, 0, n - m);
+    } else {
+        let m2 = start + m - cap;
+        ParkedArrayAtLft__split::<T>(k, ptr, start + n - cap, m2);
+        close ParkedRingArc_::<T>(k, ptr, cap, start, m);
+        close ParkedRingArc_::<T>(k, ptr, cap, m2, n - m);
+    }
+}
+
+lem ParkedRingArc__join<T>(k: lifetime_t, ptr: *T, cap: usize, start: usize, n1: usize, n2: usize)
+    req std::mem::size_of::<T>() != 0 &*& 0 < cap &*& 0 < n1 &*& 0 < n2 &*& n1 + n2 <= cap &*&
+        ParkedRingArc_::<T>(k, ptr, cap, start, n1) &*&
+        ParkedRingArc_::<T>(k, ptr, cap, wrap_idx_fix(start + n1, cap), n2);
+    ens ParkedRingArc_::<T>(k, ptr, cap, start, n1 + n2);
+{
+    open ParkedRingArc_::<T>(k, ptr, cap, start, n1);
+    open ParkedRingArc_::<T>(k, ptr, cap, wrap_idx_fix(start + n1, cap), n2);
+    if start + n1 + n2 <= cap {
+        ptr_add_assoc::<T>(ptr, start, n1);
+        ParkedArrayAtLft__join::<T>(k, ptr + start, n1, n2);
+        close ParkedRingArc_::<T>(k, ptr, cap, start, n1 + n2);
+    } else if start + n1 < cap {
+        ptr_add_assoc::<T>(ptr, start, n1);
+        ParkedArrayAtLft__join::<T>(k, ptr + start, n1, cap - (start + n1));
+        close ParkedRingArc_::<T>(k, ptr, cap, start, n1 + n2);
+    } else if start + n1 == cap {
+        close ParkedRingArc_::<T>(k, ptr, cap, start, n1 + n2);
+    } else {
+        ParkedArrayAtLft__join::<T>(k, ptr, start + n1 - cap, n2);
+        close ParkedRingArc_::<T>(k, ptr, cap, start, n1 + n2);
+    }
+}
+
+lem RingBuf_to_arcs<T>(lft: lifetime_t, t: thread_id_t, ptr: *T, cap: usize, head: usize, len: usize)
+    req std::mem::size_of::<T>() != 0 &*& 0 < len &*& len <= cap &*&
+        RingBuf::<T>(lft, t, ptr, cap, head, len);
+    ens RingArc_::<T>(lft, ptr, cap, head, len, map(some, ?elems)) &*&
+        foreach(elems, own::<T>(t)) &*& length(elems) == len &*&
+        ParkedRingArc_::<T>(lft, ptr, cap, wrap_idx_fix(head + len, cap), cap - len);
+{
+    open RingBuf::<T>(lft, t, ptr, cap, head, len);
+    if head + len <= cap {
+        assert array_at_lft::<T>(lft, ptr + head, len, ?elems);
+        array_at_lft_to_array_at_lft_::<T>(ptr + head);
+        close RingArc_::<T>(lft, ptr, cap, head, len, map(some, elems));
+        if head + len == cap {
+            open array_at_lft_::<T>(lft, ptr + head + len, 0, _);
+            close ParkedArrayAtLft_::<T>(lft, ptr, head);
+            close ParkedRingArc_::<T>(lft, ptr, cap, 0, cap - len);
+        } else if head == 0 {
+            open array_at_lft_::<T>(lft, ptr, 0, _);
+            close ParkedArrayAtLft_::<T>(lft, ptr + len, cap - len);
+            close ParkedRingArc_::<T>(lft, ptr, cap, len, cap - len);
+        } else {
+            close ParkedArrayAtLft_::<T>(lft, ptr + head + len, cap - head - len);
+            close ParkedArrayAtLft_::<T>(lft, ptr, head);
+            close ParkedRingArc_::<T>(lft, ptr, cap, head + len, cap - len);
+        }
+    } else {
+        assert array_at_lft::<T>(lft, ptr, head + len - cap, ?back);
+        assert array_at_lft::<T>(lft, ptr + head, cap - head, ?front);
+        array_at_lft_to_array_at_lft_::<T>(ptr + head);
+        array_at_lft_to_array_at_lft_::<T>(ptr);
+        my_map_append(some, front, back);
+        foreach_append(front, back);
+        close RingArc_::<T>(lft, ptr, cap, head, len, map(some, append(front, back)));
+        close ParkedArrayAtLft_::<T>(lft, ptr + (head + len - cap), cap - len);
+        close ParkedRingArc_::<T>(lft, ptr, cap, head + len - cap, cap - len);
+    }
+}
+
+lem arcs_to_RingBuf<T>(lft: lifetime_t, t: thread_id_t, ptr: *T, cap: usize, head: usize, len: usize, elems: list<T>)
+    req std::mem::size_of::<T>() != 0 &*& 0 < len &*& len <= cap &*&
+        RingArc_::<T>(lft, ptr, cap, head, len, map(some, elems)) &*&
+        foreach(elems, own::<T>(t)) &*& length(elems) == len &*&
+        ParkedRingArc_::<T>(lft, ptr, cap, wrap_idx_fix(head + len, cap), cap - len);
+    ens RingBuf::<T>(lft, t, ptr, cap, head, len);
+{
+    open RingArc_::<T>(lft, ptr, cap, head, len, map(some, elems));
+    open ParkedRingArc_::<T>(lft, ptr, cap, wrap_idx_fix(head + len, cap), cap - len);
+    if head + len <= cap {
+        array_at_lft__to_array_at_lft::<T>(ptr + head, elems);
+        if head + len == cap {
+            open ParkedArrayAtLft_::<T>(lft, ptr, head);
+            ptr_add_assoc::<T>(ptr, head, len);
+            close array_at_lft_::<T>(lft, ptr + head + len, 0, []);
+            close RingBuf::<T>(lft, t, ptr, cap, head, len);
+        } else if head == 0 {
+            open ParkedArrayAtLft_::<T>(lft, ptr + len, cap - len);
+            close array_at_lft_::<T>(lft, ptr, 0, []);
+            close RingBuf::<T>(lft, t, ptr, cap, head, len);
+        } else {
+            open ParkedArrayAtLft_::<T>(lft, ptr + head + len, cap - head - len);
+            open ParkedArrayAtLft_::<T>(lft, ptr, head);
+            close RingBuf::<T>(lft, t, ptr, cap, head, len);
+        }
+    } else {
+        assert array_at_lft_::<T>(lft, ptr + head, cap - head, ?f_opt);
+        assert array_at_lft_::<T>(lft, ptr, head + len - cap, ?b_opt);
+        my_map_take_drop(some, cap - head, elems);
+        my_length_map(some, elems);
+        take_append(cap - head, f_opt, b_opt);
+        drop_append(cap - head, f_opt, b_opt);
+        let front = take(cap - head, elems);
+        let back = drop(cap - head, elems);
+        array_at_lft__to_array_at_lft::<T>(ptr + head, front);
+        array_at_lft__to_array_at_lft::<T>(ptr, back);
+        foreach_split(elems, own::<T>(t), cap - head);
+        open ParkedArrayAtLft_::<T>(lft, ptr + (head + len - cap), cap - len);
+        close RingBuf::<T>(lft, t, ptr, cap, head, len);
+    }
+}
+
 @*/
 
 #[stable(feature = "rust1", since = "1.0.0")]
@@ -2122,71 +2486,247 @@ impl<T, A: Allocator> VecDeque<T, A> {
     /// Copies a potentially wrapping block of memory len long from src to dest.
     /// (abs(dst - src) + len) must be no larger than capacity() (There must be at
     /// most one continuous overlapping region between src and dest).
-    unsafe fn wrap_copy(&mut self, src: WrappedIndex, dst: WrappedIndex, len: usize) {
-        debug_assert!(
-            cmp::min(src.abs_diff(dst), self.capacity() - src.abs_diff(dst)) + len
-                <= self.capacity(),
-            "wrc dst={} src={} len={} cap={}",
-            dst,
-            src,
-            len,
-            self.capacity()
-        );
+    unsafe fn wrap_copy(&mut self, src: WrappedIndex, dst: WrappedIndex, len: usize)
+    /*@
+    req thread_token(?t) &*&
+        *self |-> ?self0 &*& VecDeque_raw(t, self0, ?alloc_id, ?buf_ptr, ?cap, ?head, ?len0) &*&
+        0 <= src.0 &*& 0 <= dst.0 &*& 0 <= len &*&
+        (if cap == 0 { src.0 == 0 &*& dst.0 == 0 &*& len == 0 } else { src.0 < cap &*& dst.0 < cap }) &*&
+        (if src.0 >= dst.0 {
+            if src.0 - dst.0 <= cap - (src.0 - dst.0) { src.0 - dst.0 } else { cap - (src.0 - dst.0) }
+        } else {
+            if dst.0 - src.0 <= cap - (dst.0 - src.0) { dst.0 - src.0 } else { cap - (dst.0 - src.0) }
+        }) + len <= cap &*&
+        WrapCopySrcDstOpt_::<T>(alloc_id.lft, buf_ptr, cap, src.0, dst.0, len, ?vs);
+    @*/
+    /*@
+    ens thread_token(t) &*&
+        *self |-> ?self1 &*& VecDeque_raw(t, self1, alloc_id, buf_ptr, cap, head, len0) &*&
+        WrapCopyResultOpt_::<T>(alloc_id.lft, buf_ptr, cap, src.0, dst.0, len, vs);
+    @*/
+    {
+        //@ VecDeque_raw_inv2();
+        if cfg!(debug_assertions) { //~allow_dead_code
+            let d1 = src.abs_diff(dst);
+            //@ let k_d1 = begin_lifetime();
+            //@ share_VecDeque(k_d1, self);
+            //@ let self_ref_d1 = precreate_ref(self);
+            //@ init_ref_VecDeque_k(k_d1, self_ref_d1);
+            //@ open_frac_borrow(k_d1, ref_initialized_(self_ref_d1), 1/2);
+            //@ open [?fd1]ref_initialized_::<VecDeque<T, A>>(self_ref_d1)();
+            let c1 = self.capacity();
+            //@ close [fd1]ref_initialized_::<VecDeque<T, A>>(self_ref_d1)();
+            //@ close_frac_borrow(fd1, ref_initialized_(self_ref_d1));
+            //@ end_lifetime(k_d1);
+            //@ end_share_VecDeque(self);
+            let d2 = src.abs_diff(dst);
+            let m = usize_min__VeriFast_wrapper(d1, c1 - d2);
+            let lhs = m + len;
+            //@ let k_d2 = begin_lifetime();
+            //@ share_VecDeque(k_d2, self);
+            //@ let self_ref_d2 = precreate_ref(self);
+            //@ init_ref_VecDeque_k(k_d2, self_ref_d2);
+            //@ open_frac_borrow(k_d2, ref_initialized_(self_ref_d2), 1/2);
+            //@ open [?fd2]ref_initialized_::<VecDeque<T, A>>(self_ref_d2)();
+            let c2 = self.capacity();
+            //@ close [fd2]ref_initialized_::<VecDeque<T, A>>(self_ref_d2)();
+            //@ close_frac_borrow(fd2, ref_initialized_(self_ref_d2));
+            //@ end_lifetime(k_d2);
+            //@ end_share_VecDeque(self);
+            if !(lhs <= c2) {
+                unsafe { core::hint::unreachable_unchecked(); }
+            }
+        }
 
         // If T is a ZST, don't do any copying.
-        if T::IS_ZST || src == dst || len == 0 {
+        if T::IS_ZST {
+            //@ open WrapCopySrcDstOpt_::<T>(alloc_id.lft, buf_ptr, cap, src.0, dst.0, len, vs);
+            //@ close WrapCopyResultOpt_::<T>(alloc_id.lft, buf_ptr, cap, src.0, dst.0, len, vs);
+            return;
+        }
+        if unsafe { wrapped_index_eq__VeriFast_wrapper(src, dst) } {
+            //@ open WrapCopySrcDstOpt_::<T>(alloc_id.lft, buf_ptr, cap, src.0, dst.0, len, vs);
+            //@ open WrapCopySrcDst_::<T>(alloc_id.lft, buf_ptr, cap, src.0, dst.0, len, vs);
+            //@ close WrapCopyResult_::<T>(alloc_id.lft, buf_ptr, cap, src.0, dst.0, len, vs);
+            //@ close WrapCopyResultOpt_::<T>(alloc_id.lft, buf_ptr, cap, src.0, dst.0, len, vs);
+            return;
+        }
+        if len == 0 {
+            //@ open WrapCopySrcDstOpt_::<T>(alloc_id.lft, buf_ptr, cap, src.0, dst.0, len, vs);
+            //@ open WrapCopySrcDst_::<T>(alloc_id.lft, buf_ptr, cap, src.0, dst.0, len, vs);
+            //@ close WrapCopyResult_::<T>(alloc_id.lft, buf_ptr, cap, src.0, dst.0, len, vs);
+            //@ close WrapCopyResultOpt_::<T>(alloc_id.lft, buf_ptr, cap, src.0, dst.0, len, vs);
             return;
         }
 
-        let dst_after_src = self.wrap_sub(dst, src.as_index()) < len;
+        //@ open WrapCopySrcDstOpt_::<T>(alloc_id.lft, buf_ptr, cap, src.0, dst.0, len, vs);
+        //@ open WrapCopySrcDst_::<T>(alloc_id.lft, buf_ptr, cap, src.0, dst.0, len, vs);
+        //@ VecDeque_raw_inv2();
+        let ws = {
+            //@ let k_ws = begin_lifetime();
+            //@ share_VecDeque(k_ws, self);
+            //@ let self_ref_ws = precreate_ref(self);
+            //@ init_ref_VecDeque_k(k_ws, self_ref_ws);
+            //@ open_frac_borrow(k_ws, ref_initialized_(self_ref_ws), 1/2);
+            //@ open [?fws]ref_initialized_::<VecDeque<T, A>>(self_ref_ws)();
+            let w = self.wrap_sub(dst, src.as_index());
+            //@ close [fws]ref_initialized_::<VecDeque<T, A>>(self_ref_ws)();
+            //@ close_frac_borrow(fws, ref_initialized_(self_ref_ws));
+            //@ end_lifetime(k_ws);
+            //@ end_share_VecDeque(self);
+            w
+        };
+        let dst_after_src = unsafe { wrapped_index_lt_val__VeriFast_wrapper(ws, len) };
 
-        let src_pre_wrap_len = self.capacity() - src.as_index();
-        let dst_pre_wrap_len = self.capacity() - dst.as_index();
+        let cap_s = {
+            //@ let k_cs = begin_lifetime();
+            //@ share_VecDeque(k_cs, self);
+            //@ let self_ref_cs = precreate_ref(self);
+            //@ init_ref_VecDeque_k(k_cs, self_ref_cs);
+            //@ open_frac_borrow(k_cs, ref_initialized_(self_ref_cs), 1/2);
+            //@ open [?fcs]ref_initialized_::<VecDeque<T, A>>(self_ref_cs)();
+            let c = self.capacity();
+            //@ close [fcs]ref_initialized_::<VecDeque<T, A>>(self_ref_cs)();
+            //@ close_frac_borrow(fcs, ref_initialized_(self_ref_cs));
+            //@ end_lifetime(k_cs);
+            //@ end_share_VecDeque(self);
+            c
+        };
+        let src_pre_wrap_len = cap_s - src.as_index();
+        let cap_d = {
+            //@ let k_cd = begin_lifetime();
+            //@ share_VecDeque(k_cd, self);
+            //@ let self_ref_cd = precreate_ref(self);
+            //@ init_ref_VecDeque_k(k_cd, self_ref_cd);
+            //@ open_frac_borrow(k_cd, ref_initialized_(self_ref_cd), 1/2);
+            //@ open [?fcd]ref_initialized_::<VecDeque<T, A>>(self_ref_cd)();
+            let c = self.capacity();
+            //@ close [fcd]ref_initialized_::<VecDeque<T, A>>(self_ref_cd)();
+            //@ close_frac_borrow(fcd, ref_initialized_(self_ref_cd));
+            //@ end_lifetime(k_cd);
+            //@ end_share_VecDeque(self);
+            c
+        };
+        let dst_pre_wrap_len = cap_d - dst.as_index();
         let src_wraps = src_pre_wrap_len < len;
         let dst_wraps = dst_pre_wrap_len < len;
 
         match (dst_after_src, src_wraps, dst_wraps) {
             (_, false, false) => {
                 // src doesn't wrap, dst doesn't wrap
-                //
-                //        S . . .
-                // 1 [_ _ A A B B C C _]
-                // 2 [_ _ A A A A B B _]
-                //            D . . .
-                //
+                /*@
+                {
+                    let dist = wrap_sub_fix(dst.0, src.0, cap);
+                    open RingArc_::<T>(alloc_id.lft, buf_ptr, cap, src.0, len, vs);
+                    if dist >= len && cap - dist >= len {
+                        open ParkedRingArc_::<T>(alloc_id.lft, buf_ptr, cap, dst.0, len);
+                    } else if dist < len {
+                        open ParkedRingArc_::<T>(alloc_id.lft, buf_ptr, cap, src.0 + len, dst.0 - src.0);
+                        ptr_add_assoc::<T>(buf_ptr, src.0, len);
+                    } else {
+                        open ParkedRingArc_::<T>(alloc_id.lft, buf_ptr, cap, dst.0, src.0 - dst.0);
+                    }
+                    close CopySrcDst_::<T>(alloc_id.lft, buf_ptr, src.0, dst.0, len, vs);
+                }
+                @*/
                 // ignore-tidy-undocumented-unsafe
                 unsafe {
                     self.copy(src, dst, len);
                 }
+                /*@
+                {
+                    let dist = wrap_sub_fix(dst.0, src.0, cap);
+                    open CopyResult_::<T>(alloc_id.lft, buf_ptr, src.0, dst.0, len, vs);
+                    close RingArc_::<T>(alloc_id.lft, buf_ptr, cap, dst.0, len, vs);
+                    if dist >= len && cap - dist >= len {
+                        close ParkedRingArc_::<T>(alloc_id.lft, buf_ptr, cap, src.0, len);
+                    } else if dist < len {
+                        close ParkedRingArc_::<T>(alloc_id.lft, buf_ptr, cap, src.0, dst.0 - src.0);
+                    } else {
+                        ptr_add_assoc::<T>(buf_ptr, dst.0, len);
+                        close ParkedRingArc_::<T>(alloc_id.lft, buf_ptr, cap, dst.0 + len, src.0 - dst.0);
+                    }
+                    close WrapCopyResult_::<T>(alloc_id.lft, buf_ptr, cap, src.0, dst.0, len, vs);
+                    close WrapCopyResultOpt_::<T>(alloc_id.lft, buf_ptr, cap, src.0, dst.0, len, vs);
+                }
+                @*/
             }
             (false, false, true) => {
                 // dst before src, src doesn't wrap, dst wraps
-                //
-                //    S . . .
-                // 1 [A A B B _ _ _ C C]
-                // 2 [A A B B _ _ _ A A]
-                // 3 [B B B B _ _ _ A A]
-                //    . .           D .
-                //
+                /*@
+                {
+                    let dist = wrap_sub_fix(dst.0, src.0, cap);
+                    open RingArc_::<T>(alloc_id.lft, buf_ptr, cap, src.0, len, vs);
+                    array_at_lft__split::<T>(buf_ptr + src.0, dst_pre_wrap_len);
+                    ptr_add_assoc::<T>(buf_ptr, src.0, dst_pre_wrap_len);
+                    if cap - dist >= len {
+                        open ParkedRingArc_::<T>(alloc_id.lft, buf_ptr, cap, dst.0, len);
+                    } else {
+                        open ParkedRingArc_::<T>(alloc_id.lft, buf_ptr, cap, dst.0, cap - dist);
+                    }
+                    close CopySrcDst_::<T>(alloc_id.lft, buf_ptr, src.0, dst.0, dst_pre_wrap_len, take(dst_pre_wrap_len, vs));
+                }
+                @*/
                 // ignore-tidy-undocumented-unsafe
                 unsafe {
                     self.copy(src, dst, dst_pre_wrap_len);
+                    /*@
+                    {
+                        let dist = wrap_sub_fix(dst.0, src.0, cap);
+                        let s2 = src.0 + dst_pre_wrap_len;
+                        let n2 = len - dst_pre_wrap_len;
+                        open CopyResult_::<T>(alloc_id.lft, buf_ptr, src.0, dst.0, dst_pre_wrap_len, take(dst_pre_wrap_len, vs));
+                        if cap - dist < len {
+                            ParkedArrayAtLft__join::<T>(alloc_id.lft, buf_ptr, src.0, dst_pre_wrap_len);
+                            if n2 <= s2 {
+                                ParkedArrayAtLft__split::<T>(alloc_id.lft, buf_ptr, s2, n2);
+                            }
+                        }
+                        close CopySrcDst_::<T>(alloc_id.lft, buf_ptr, s2, 0, n2, drop(dst_pre_wrap_len, vs));
+                    }
+                    @*/
                     self.copy(
                         src.add(dst_pre_wrap_len),
                         WrappedIndex::zero(),
                         len - dst_pre_wrap_len,
                     );
                 }
+                /*@
+                {
+                    let dist = wrap_sub_fix(dst.0, src.0, cap);
+                    let s2 = src.0 + dst_pre_wrap_len;
+                    let n2 = len - dst_pre_wrap_len;
+                    open CopyResult_::<T>(alloc_id.lft, buf_ptr, s2, 0, n2, drop(dst_pre_wrap_len, vs));
+                    close RingArc_::<T>(alloc_id.lft, buf_ptr, cap, dst.0, len, vs);
+                    if cap - dist >= len {
+                        ParkedArrayAtLft__join::<T>(alloc_id.lft, buf_ptr + src.0, dst_pre_wrap_len, n2);
+                        close ParkedRingArc_::<T>(alloc_id.lft, buf_ptr, cap, src.0, len);
+                    } else {
+                        if n2 <= s2 {
+                            ptr_add_assoc::<T>(buf_ptr, n2, s2 - n2);
+                            ParkedArrayAtLft__join::<T>(alloc_id.lft, buf_ptr + n2, s2 - n2, n2);
+                        }
+                        close ParkedRingArc_::<T>(alloc_id.lft, buf_ptr, cap, n2, cap - dist);
+                    }
+                    close WrapCopyResult_::<T>(alloc_id.lft, buf_ptr, cap, src.0, dst.0, len, vs);
+                    close WrapCopyResultOpt_::<T>(alloc_id.lft, buf_ptr, cap, src.0, dst.0, len, vs);
+                }
+                @*/
             }
             (true, false, true) => {
                 // src before dst, src doesn't wrap, dst wraps
-                //
-                //              S . . .
-                // 1 [C C _ _ _ A A B B]
-                // 2 [B B _ _ _ A A B B]
-                // 3 [B B _ _ _ A A A A]
-                //    . .           D .
-                //
+                /*@
+                {
+                    let dist = wrap_sub_fix(dst.0, src.0, cap);
+                    let s2 = src.0 + dst_pre_wrap_len;
+                    let n2 = len - dst_pre_wrap_len;
+                    open RingArc_::<T>(alloc_id.lft, buf_ptr, cap, src.0, len, vs);
+                    array_at_lft__split::<T>(buf_ptr + src.0, dst_pre_wrap_len);
+                    ptr_add_assoc::<T>(buf_ptr, src.0, dst_pre_wrap_len);
+                    open ParkedRingArc_::<T>(alloc_id.lft, buf_ptr, cap, wrap_idx_fix(src.0 + len, cap), dist);
+                    close CopySrcDst_::<T>(alloc_id.lft, buf_ptr, s2, 0, n2, drop(dst_pre_wrap_len, vs));
+                }
+                @*/
                 // ignore-tidy-undocumented-unsafe
                 unsafe {
                     self.copy(
@@ -2194,37 +2734,132 @@ impl<T, A: Allocator> VecDeque<T, A> {
                         WrappedIndex::zero(),
                         len - dst_pre_wrap_len,
                     );
+                    /*@
+                    {
+                        let dist = wrap_sub_fix(dst.0, src.0, cap);
+                        let s2 = src.0 + dst_pre_wrap_len;
+                        let n2 = len - dst_pre_wrap_len;
+                        open CopyResult_::<T>(alloc_id.lft, buf_ptr, s2, 0, n2, drop(dst_pre_wrap_len, vs));
+                        if src.0 + len < cap {
+                            ptr_add_assoc::<T>(buf_ptr, s2, n2);
+                            ParkedArrayAtLft__join::<T>(alloc_id.lft, buf_ptr + s2, n2, cap - (src.0 + len));
+                        }
+                        if s2 <= dst.0 {
+                            ParkedArrayAtLft__split::<T>(alloc_id.lft, buf_ptr + s2, dist, dst.0 - s2);
+                            ptr_add_assoc::<T>(buf_ptr, s2, dst.0 - s2);
+                        }
+                        close CopySrcDst_::<T>(alloc_id.lft, buf_ptr, src.0, dst.0, dst_pre_wrap_len, take(dst_pre_wrap_len, vs));
+                    }
+                    @*/
                     self.copy(src, dst, dst_pre_wrap_len);
                 }
+                /*@
+                {
+                    let dist = wrap_sub_fix(dst.0, src.0, cap);
+                    let s2 = src.0 + dst_pre_wrap_len;
+                    open CopyResult_::<T>(alloc_id.lft, buf_ptr, src.0, dst.0, dst_pre_wrap_len, take(dst_pre_wrap_len, vs));
+                    close RingArc_::<T>(alloc_id.lft, buf_ptr, cap, dst.0, len, vs);
+                    if s2 <= dst.0 {
+                        ParkedArrayAtLft__join::<T>(alloc_id.lft, buf_ptr + src.0, dst_pre_wrap_len, dst.0 - s2);
+                    }
+                    close ParkedRingArc_::<T>(alloc_id.lft, buf_ptr, cap, src.0, dist);
+                    close WrapCopyResult_::<T>(alloc_id.lft, buf_ptr, cap, src.0, dst.0, len, vs);
+                    close WrapCopyResultOpt_::<T>(alloc_id.lft, buf_ptr, cap, src.0, dst.0, len, vs);
+                }
+                @*/
             }
             (false, true, false) => {
                 // dst before src, src wraps, dst doesn't wrap
-                //
-                //    . .           S .
-                // 1 [C C _ _ _ A A B B]
-                // 2 [C C _ _ _ B B B B]
-                // 3 [C C _ _ _ B B C C]
-                //              D . . .
-                //
+                /*@
+                {
+                    let dist = wrap_sub_fix(dst.0, src.0, cap);
+                    open RingArc_::<T>(alloc_id.lft, buf_ptr, cap, src.0, len, vs);
+                    assert array_at_lft_::<T>(alloc_id.lft, buf_ptr + src.0, src_pre_wrap_len, ?vs1);
+                    assert array_at_lft_::<T>(alloc_id.lft, buf_ptr, len - src_pre_wrap_len, ?vs2);
+                    if cap - dist >= len {
+                        open ParkedRingArc_::<T>(alloc_id.lft, buf_ptr, cap, dst.0, len);
+                        ParkedArrayAtLft__split::<T>(alloc_id.lft, buf_ptr + dst.0, len, src_pre_wrap_len);
+                        ptr_add_assoc::<T>(buf_ptr, dst.0, src_pre_wrap_len);
+                    } else {
+                        open ParkedRingArc_::<T>(alloc_id.lft, buf_ptr, cap, dst.0, cap - dist);
+                        if dst.0 + src_pre_wrap_len <= src.0 {
+                            ParkedArrayAtLft__split::<T>(alloc_id.lft, buf_ptr + dst.0, cap - dist, src_pre_wrap_len);
+                            ptr_add_assoc::<T>(buf_ptr, dst.0, src_pre_wrap_len);
+                        }
+                    }
+                    close CopySrcDst_::<T>(alloc_id.lft, buf_ptr, src.0, dst.0, src_pre_wrap_len, vs1);
+                }
+                @*/
                 // ignore-tidy-undocumented-unsafe
                 unsafe {
                     self.copy(src, dst, src_pre_wrap_len);
+                    /*@
+                    {
+                        let dist = wrap_sub_fix(dst.0, src.0, cap);
+                        let n2 = len - src_pre_wrap_len;
+                        let d2 = dst.0 + src_pre_wrap_len;
+                        open CopyResult_::<T>(alloc_id.lft, buf_ptr, src.0, dst.0, src_pre_wrap_len, vs1);
+                        if cap - dist < len {
+                            if d2 <= src.0 {
+                                ptr_add_assoc::<T>(buf_ptr, d2, src.0 - d2);
+                                ParkedArrayAtLft__join::<T>(alloc_id.lft, buf_ptr + d2, src.0 - d2, src_pre_wrap_len);
+                            } else {
+                                ptr_add_assoc::<T>(buf_ptr, dst.0, src_pre_wrap_len);
+                            }
+                            ParkedArrayAtLft__split::<T>(alloc_id.lft, buf_ptr + d2, cap - dist, n2);
+                            ptr_add_assoc::<T>(buf_ptr, d2, n2);
+                        }
+                        close CopySrcDst_::<T>(alloc_id.lft, buf_ptr, 0, d2, n2, vs2);
+                    }
+                    @*/
                     self.copy(
                         WrappedIndex::zero(),
                         dst.add(src_pre_wrap_len),
                         len - src_pre_wrap_len,
                     );
                 }
+                /*@
+                {
+                    let dist = wrap_sub_fix(dst.0, src.0, cap);
+                    let n2 = len - src_pre_wrap_len;
+                    let d2 = dst.0 + src_pre_wrap_len;
+                    open CopyResult_::<T>(alloc_id.lft, buf_ptr, 0, d2, n2, vs2);
+                    ptr_add_assoc::<T>(buf_ptr, dst.0, src_pre_wrap_len);
+                    array_at_lft__join::<T>(buf_ptr + dst.0);
+                    close RingArc_::<T>(alloc_id.lft, buf_ptr, cap, dst.0, len, vs);
+                    if cap - dist >= len {
+                        close ParkedRingArc_::<T>(alloc_id.lft, buf_ptr, cap, src.0, len);
+                    } else {
+                        if dst.0 + len == cap {
+                            ParkedArrayAtLft__drop_empty::<T>(alloc_id.lft, buf_ptr + dst.0 + len);
+                            close ParkedRingArc_::<T>(alloc_id.lft, buf_ptr, cap, 0, cap - dist);
+                        } else {
+                            close ParkedRingArc_::<T>(alloc_id.lft, buf_ptr, cap, dst.0 + len, cap - dist);
+                        }
+                    }
+                    close WrapCopyResult_::<T>(alloc_id.lft, buf_ptr, cap, src.0, dst.0, len, vs);
+                    close WrapCopyResultOpt_::<T>(alloc_id.lft, buf_ptr, cap, src.0, dst.0, len, vs);
+                }
+                @*/
             }
             (true, true, false) => {
                 // src before dst, src wraps, dst doesn't wrap
-                //
-                //    . .           S .
-                // 1 [A A B B _ _ _ C C]
-                // 2 [A A A A _ _ _ C C]
-                // 3 [C C A A _ _ _ C C]
-                //    D . . .
-                //
+                /*@
+                {
+                    let dist = wrap_sub_fix(dst.0, src.0, cap);
+                    let n2 = len - src_pre_wrap_len;
+                    let d2 = dst.0 + src_pre_wrap_len;
+                    open RingArc_::<T>(alloc_id.lft, buf_ptr, cap, src.0, len, vs);
+                    assert array_at_lft_::<T>(alloc_id.lft, buf_ptr + src.0, src_pre_wrap_len, ?vs1);
+                    assert array_at_lft_::<T>(alloc_id.lft, buf_ptr, n2, ?vs2);
+                    open ParkedRingArc_::<T>(alloc_id.lft, buf_ptr, cap, n2, dist);
+                    if n2 <= d2 {
+                        ParkedArrayAtLft__split::<T>(alloc_id.lft, buf_ptr + n2, dist, d2 - n2);
+                        ptr_add_assoc::<T>(buf_ptr, n2, d2 - n2);
+                    }
+                    close CopySrcDst_::<T>(alloc_id.lft, buf_ptr, 0, d2, n2, vs2);
+                }
+                @*/
                 // ignore-tidy-undocumented-unsafe
                 unsafe {
                     self.copy(
@@ -2232,44 +2867,135 @@ impl<T, A: Allocator> VecDeque<T, A> {
                         dst.add(src_pre_wrap_len),
                         len - src_pre_wrap_len,
                     );
+                    /*@
+                    {
+                        let n2 = len - src_pre_wrap_len;
+                        let d2 = dst.0 + src_pre_wrap_len;
+                        open CopyResult_::<T>(alloc_id.lft, buf_ptr, 0, d2, n2, vs2);
+                        if n2 <= d2 {
+                            ParkedArrayAtLft__join::<T>(alloc_id.lft, buf_ptr, n2, d2 - n2);
+                        }
+                        ParkedArrayAtLft__split::<T>(alloc_id.lft, buf_ptr, d2, dst.0);
+                        close CopySrcDst_::<T>(alloc_id.lft, buf_ptr, src.0, dst.0, src_pre_wrap_len, vs1);
+                    }
+                    @*/
                     self.copy(src, dst, src_pre_wrap_len);
                 }
+                /*@
+                {
+                    let dist = wrap_sub_fix(dst.0, src.0, cap);
+                    open CopyResult_::<T>(alloc_id.lft, buf_ptr, src.0, dst.0, src_pre_wrap_len, vs1);
+                    ptr_add_assoc::<T>(buf_ptr, dst.0, src_pre_wrap_len);
+                    array_at_lft__join::<T>(buf_ptr + dst.0);
+                    close RingArc_::<T>(alloc_id.lft, buf_ptr, cap, dst.0, len, vs);
+                    close ParkedRingArc_::<T>(alloc_id.lft, buf_ptr, cap, src.0, dist);
+                    close WrapCopyResult_::<T>(alloc_id.lft, buf_ptr, cap, src.0, dst.0, len, vs);
+                    close WrapCopyResultOpt_::<T>(alloc_id.lft, buf_ptr, cap, src.0, dst.0, len, vs);
+                }
+                @*/
             }
             (false, true, true) => {
                 // dst before src, src wraps, dst wraps
-                //
-                //    . . .         S .
-                // 1 [A B C D _ E F G H]
-                // 2 [A B C D _ E G H H]
-                // 3 [A B C D _ E G H A]
-                // 4 [B C C D _ E G H A]
-                //    . .         D . .
-                //
-                debug_assert!(dst_pre_wrap_len > src_pre_wrap_len);
+                if cfg!(debug_assertions) { //~allow_dead_code
+                    if !(dst_pre_wrap_len > src_pre_wrap_len) {
+                        unsafe { core::hint::unreachable_unchecked(); }
+                    }
+                }
                 let delta = dst_pre_wrap_len - src_pre_wrap_len;
+                /*@
+                {
+                    open RingArc_::<T>(alloc_id.lft, buf_ptr, cap, src.0, len, vs);
+                    assert array_at_lft_::<T>(alloc_id.lft, buf_ptr + src.0, src_pre_wrap_len, ?vs1);
+                    assert array_at_lft_::<T>(alloc_id.lft, buf_ptr, len - src_pre_wrap_len, ?vs2);
+                    array_at_lft__split::<T>(buf_ptr, delta);
+                    assert array_at_lft_::<T>(alloc_id.lft, buf_ptr, delta, ?vs2a);
+                    assert array_at_lft_::<T>(alloc_id.lft, buf_ptr + delta, len - dst_pre_wrap_len, ?vs2b);
+                    open ParkedRingArc_::<T>(alloc_id.lft, buf_ptr, cap, dst.0, delta);
+                    if src_pre_wrap_len <= delta {
+                        ParkedArrayAtLft__split::<T>(alloc_id.lft, buf_ptr + dst.0, delta, src_pre_wrap_len);
+                        ptr_add_assoc::<T>(buf_ptr, dst.0, src_pre_wrap_len);
+                    }
+                    close CopySrcDst_::<T>(alloc_id.lft, buf_ptr, src.0, dst.0, src_pre_wrap_len, vs1);
+                }
+                @*/
                 // ignore-tidy-undocumented-unsafe
                 unsafe {
                     self.copy(src, dst, src_pre_wrap_len);
+                    /*@
+                    {
+                        let d2 = dst.0 + src_pre_wrap_len;
+                        open CopyResult_::<T>(alloc_id.lft, buf_ptr, src.0, dst.0, src_pre_wrap_len, vs1);
+                        if src_pre_wrap_len <= delta {
+                            ptr_add_assoc::<T>(buf_ptr, d2, delta - src_pre_wrap_len);
+                            ParkedArrayAtLft__join::<T>(alloc_id.lft, buf_ptr + d2, delta - src_pre_wrap_len, src_pre_wrap_len);
+                        } else {
+                            ptr_add_assoc::<T>(buf_ptr, dst.0, src_pre_wrap_len);
+                        }
+                        close CopySrcDst_::<T>(alloc_id.lft, buf_ptr, 0, d2, delta, vs2a);
+                    }
+                    @*/
                     self.copy(WrappedIndex::zero(), dst.add(src_pre_wrap_len), delta);
+                    /*@
+                    {
+                        let d2 = dst.0 + src_pre_wrap_len;
+                        let n3 = len - dst_pre_wrap_len;
+                        open CopyResult_::<T>(alloc_id.lft, buf_ptr, 0, d2, delta, vs2a);
+                        ptr_add_assoc::<T>(buf_ptr, dst.0, src_pre_wrap_len);
+                        array_at_lft__join::<T>(buf_ptr + dst.0);
+                        if n3 <= delta {
+                            ParkedArrayAtLft__split::<T>(alloc_id.lft, buf_ptr, delta, n3);
+                        }
+                        close CopySrcDst_::<T>(alloc_id.lft, buf_ptr, delta, 0, n3, vs2b);
+                    }
+                    @*/
                     self.copy(
                         WrappedIndex::from_arbitrary_number(delta),
                         WrappedIndex::zero(),
                         len - dst_pre_wrap_len,
                     );
                 }
+                /*@
+                {
+                    let n3 = len - dst_pre_wrap_len;
+                    open CopyResult_::<T>(alloc_id.lft, buf_ptr, delta, 0, n3, vs2b);
+                    if n3 <= delta {
+                        ptr_add_assoc::<T>(buf_ptr, n3, delta - n3);
+                        ParkedArrayAtLft__join::<T>(alloc_id.lft, buf_ptr + n3, delta - n3, n3);
+                    }
+                    my_append_assoc(vs1, vs2a, vs2b);
+                    close RingArc_::<T>(alloc_id.lft, buf_ptr, cap, dst.0, len, vs);
+                    close ParkedRingArc_::<T>(alloc_id.lft, buf_ptr, cap, n3, delta);
+                    close WrapCopyResult_::<T>(alloc_id.lft, buf_ptr, cap, src.0, dst.0, len, vs);
+                    close WrapCopyResultOpt_::<T>(alloc_id.lft, buf_ptr, cap, src.0, dst.0, len, vs);
+                }
+                @*/
             }
             (true, true, true) => {
                 // src before dst, src wraps, dst wraps
-                //
-                //    . .         S . .
-                // 1 [A B C D _ E F G H]
-                // 2 [A A B D _ E F G H]
-                // 3 [H A B D _ E F G H]
-                // 4 [H A B D _ E F F G]
-                //    . . .         D .
-                //
-                debug_assert!(src_pre_wrap_len > dst_pre_wrap_len);
+                if cfg!(debug_assertions) { //~allow_dead_code
+                    if !(src_pre_wrap_len > dst_pre_wrap_len) {
+                        unsafe { core::hint::unreachable_unchecked(); }
+                    }
+                }
                 let delta = src_pre_wrap_len - dst_pre_wrap_len;
+                /*@
+                {
+                    let n1 = len - src_pre_wrap_len;
+                    open RingArc_::<T>(alloc_id.lft, buf_ptr, cap, src.0, len, vs);
+                    assert array_at_lft_::<T>(alloc_id.lft, buf_ptr + src.0, src_pre_wrap_len, ?vs1);
+                    assert array_at_lft_::<T>(alloc_id.lft, buf_ptr, n1, ?vs2);
+                    array_at_lft__split::<T>(buf_ptr + src.0, dst_pre_wrap_len);
+                    ptr_add_assoc::<T>(buf_ptr, src.0, dst_pre_wrap_len);
+                    assert array_at_lft_::<T>(alloc_id.lft, buf_ptr + src.0, dst_pre_wrap_len, ?vs1a);
+                    assert array_at_lft_::<T>(alloc_id.lft, buf_ptr + (cap - delta), delta, ?vs1b);
+                    open ParkedRingArc_::<T>(alloc_id.lft, buf_ptr, cap, n1, delta);
+                    if n1 <= delta {
+                        ParkedArrayAtLft__split::<T>(alloc_id.lft, buf_ptr + n1, delta, delta - n1);
+                        ptr_add_assoc::<T>(buf_ptr, n1, delta - n1);
+                    }
+                    close CopySrcDst_::<T>(alloc_id.lft, buf_ptr, 0, delta, n1, vs2);
+                }
+                @*/
                 // ignore-tidy-undocumented-unsafe
                 unsafe {
                     self.copy(
@@ -2277,13 +3003,60 @@ impl<T, A: Allocator> VecDeque<T, A> {
                         WrappedIndex::from_arbitrary_number(delta),
                         len - src_pre_wrap_len,
                     );
+                    /*@
+                    {
+                        let n1 = len - src_pre_wrap_len;
+                        open CopyResult_::<T>(alloc_id.lft, buf_ptr, 0, delta, n1, vs2);
+                        if n1 <= delta {
+                            ParkedArrayAtLft__join::<T>(alloc_id.lft, buf_ptr, n1, delta - n1);
+                        }
+                        close CopySrcDst_::<T>(alloc_id.lft, buf_ptr, cap - delta, 0, delta, vs1b);
+                    }
+                    @*/
                     self.copy(
-                        WrappedIndex::from_arbitrary_number(self.capacity() - delta),
+                        WrappedIndex::from_arbitrary_number({
+                            //@ let k_c7 = begin_lifetime();
+                            //@ share_VecDeque(k_c7, self);
+                            //@ let self_ref_c7 = precreate_ref(self);
+                            //@ init_ref_VecDeque_k(k_c7, self_ref_c7);
+                            //@ open_frac_borrow(k_c7, ref_initialized_(self_ref_c7), 1/2);
+                            //@ open [?fc7]ref_initialized_::<VecDeque<T, A>>(self_ref_c7)();
+                            let c7 = self.capacity();
+                            //@ close [fc7]ref_initialized_::<VecDeque<T, A>>(self_ref_c7)();
+                            //@ close_frac_borrow(fc7, ref_initialized_(self_ref_c7));
+                            //@ end_lifetime(k_c7);
+                            //@ end_share_VecDeque(self);
+                            c7 - delta
+                        }),
                         WrappedIndex::zero(),
                         delta,
                     );
+                    /*@
+                    {
+                        open CopyResult_::<T>(alloc_id.lft, buf_ptr, cap - delta, 0, delta, vs1b);
+                        array_at_lft__join::<T>(buf_ptr);
+                        if dst_pre_wrap_len <= delta {
+                            ParkedArrayAtLft__split::<T>(alloc_id.lft, buf_ptr + (cap - delta), delta, delta - dst_pre_wrap_len);
+                            ptr_add_assoc::<T>(buf_ptr, cap - delta, delta - dst_pre_wrap_len);
+                        }
+                        close CopySrcDst_::<T>(alloc_id.lft, buf_ptr, src.0, dst.0, dst_pre_wrap_len, vs1a);
+                    }
+                    @*/
                     self.copy(src, dst, dst_pre_wrap_len);
                 }
+                /*@
+                {
+                    open CopyResult_::<T>(alloc_id.lft, buf_ptr, src.0, dst.0, dst_pre_wrap_len, vs1a);
+                    if dst_pre_wrap_len <= delta {
+                        ParkedArrayAtLft__join::<T>(alloc_id.lft, buf_ptr + src.0, dst_pre_wrap_len, delta - dst_pre_wrap_len);
+                    }
+                    my_append_assoc(vs1a, vs1b, vs2);
+                    close RingArc_::<T>(alloc_id.lft, buf_ptr, cap, dst.0, len, vs);
+                    close ParkedRingArc_::<T>(alloc_id.lft, buf_ptr, cap, src.0, delta);
+                    close WrapCopyResult_::<T>(alloc_id.lft, buf_ptr, cap, src.0, dst.0, len, vs);
+                    close WrapCopyResultOpt_::<T>(alloc_id.lft, buf_ptr, cap, src.0, dst.0, len, vs);
+                }
+                @*/
             }
         }
     }
@@ -5474,22 +6247,301 @@ impl<T, A: Allocator> VecDeque<T, A> {
     // so it's sound to call here because we're calling with something
     // less than half the length, which is never above half the capacity.
 
-    unsafe fn rotate_left_inner(&mut self, mid: usize) {
-        debug_assert!(mid * 2 <= self.len());
+    unsafe fn rotate_left_inner(&mut self, mid: usize)
+    /*@
+    req thread_token(?t) &*&
+        *self |-> ?self0 &*& VecDeque_raw(t, self0, ?alloc_id, ?buf_ptr, ?cap, ?head, ?len) &*&
+        RingBuf::<T>(alloc_id.lft, t, buf_ptr, cap, head, len) &*&
+        mid * 2 <= len;
+    @*/
+    /*@
+    ens thread_token(t) &*&
+        *self |-> ?self1 &*& VecDeque_raw(t, self1, alloc_id, buf_ptr, cap, ?new_head, len) &*&
+        RingBuf::<T>(alloc_id.lft, t, buf_ptr, cap, new_head, len);
+    @*/
+    {
+        //@ VecDeque_raw_inv2();
+        if cfg!(debug_assertions) { //~allow_dead_code
+            let m2 = mid * 2;
+            //@ let k_d = begin_lifetime();
+            //@ share_VecDeque(k_d, self);
+            //@ let self_ref_d = precreate_ref(self);
+            //@ init_ref_VecDeque_k(k_d, self_ref_d);
+            //@ open_frac_borrow(k_d, ref_initialized_(self_ref_d), 1/2);
+            //@ open [?fd]ref_initialized_::<VecDeque<T, A>>(self_ref_d)();
+            let l = self.len();
+            //@ close [fd]ref_initialized_::<VecDeque<T, A>>(self_ref_d)();
+            //@ close_frac_borrow(fd, ref_initialized_(self_ref_d));
+            //@ end_lifetime(k_d);
+            //@ end_share_VecDeque(self);
+            //@ VecDeque_raw_inv2();
+            if !(m2 <= l) {
+                unsafe { core::hint::unreachable_unchecked(); }
+            }
+        }
+        //@ let dst_idx = wrap_idx_fix(head + len, cap);
+        /*@
+        let elems_all: list<T> = [];
+        {
+            if std::mem::size_of::<T>() == 0 {
+                close WrapCopySrcDstOpt_::<T>(alloc_id.lft, buf_ptr, cap, head, dst_idx, mid, []);
+            } else if mid == 0 {
+                open RingBuf::<T>(alloc_id.lft, t, buf_ptr, cap, head, len);
+                close array_at_lft_::<T>(alloc_id.lft, buf_ptr + head, 0, []);
+                close RingArc_::<T>(alloc_id.lft, buf_ptr, cap, head, 0, []);
+                close WrapCopySrcDst_::<T>(alloc_id.lft, buf_ptr, cap, head, dst_idx, 0, []);
+                close WrapCopySrcDstOpt_::<T>(alloc_id.lft, buf_ptr, cap, head, dst_idx, 0, []);
+            } else {
+                RingBuf_to_arcs::<T>(alloc_id.lft, t, buf_ptr, cap, head, len);
+                assert RingArc_::<T>(alloc_id.lft, buf_ptr, cap, head, len, map(some, ?es));
+                elems_all = es;
+                RingArc__split::<T>(alloc_id.lft, buf_ptr, cap, head, len, mid);
+                my_map_take_drop(some, mid, es);
+                if mid < cap - len {
+                    ParkedRingArc__split::<T>(alloc_id.lft, buf_ptr, cap, dst_idx, cap - len, mid);
+                }
+                close WrapCopySrcDst_::<T>(alloc_id.lft, buf_ptr, cap, head, dst_idx, mid, map(some, take(mid, es)));
+                close WrapCopySrcDstOpt_::<T>(alloc_id.lft, buf_ptr, cap, head, dst_idx, mid, map(some, take(mid, es)));
+            }
+        }
+        @*/
         // SAFETY: Upheld by caller.
         unsafe {
-            self.wrap_copy(self.head, self.to_wrapped_index(self.len), mid);
+            self.wrap_copy(
+                {
+                    //@ open_points_to(self);
+                    let h = self.head;
+                    //@ close_points_to(self);
+                    h
+                },
+                {
+                    //@ let k_tw = begin_lifetime();
+                    //@ share_VecDeque(k_tw, self);
+                    //@ let self_ref_tw = precreate_ref(self);
+                    //@ init_ref_VecDeque_k(k_tw, self_ref_tw);
+                    //@ open_frac_borrow(k_tw, ref_initialized_(self_ref_tw), 1/2);
+                    //@ open [?ftw]ref_initialized_::<VecDeque<T, A>>(self_ref_tw)();
+                    let w = self.to_wrapped_index({
+                        //@ open VecDeque_share_(k_tw, t, self, alloc_id, buf_ptr, cap, head, len);
+                        //@ open_frac_borrow(k_tw, VecDeque_frac_borrow_content(self, head, len), 1/4);
+                        //@ open [?fltw]VecDeque_frac_borrow_content::<T, A>(self, head, len)();
+                        let l_val = self.len;
+                        //@ close [fltw]VecDeque_frac_borrow_content::<T, A>(self, head, len)();
+                        //@ close_frac_borrow(fltw, VecDeque_frac_borrow_content(self, head, len));
+                        l_val
+                    });
+                    //@ close [ftw]ref_initialized_::<VecDeque<T, A>>(self_ref_tw)();
+                    //@ close_frac_borrow(ftw, ref_initialized_(self_ref_tw));
+                    //@ end_lifetime(k_tw);
+                    //@ end_share_VecDeque(self);
+                    w
+                },
+                mid,
+            );
         }
-        self.head = self.to_wrapped_index(mid);
+        let new_h = {
+            //@ let k_nh = begin_lifetime();
+            //@ share_VecDeque(k_nh, self);
+            //@ let self_ref_nh = precreate_ref(self);
+            //@ init_ref_VecDeque_k(k_nh, self_ref_nh);
+            //@ open_frac_borrow(k_nh, ref_initialized_(self_ref_nh), 1/2);
+            //@ open [?fnh]ref_initialized_::<VecDeque<T, A>>(self_ref_nh)();
+            let nh = self.to_wrapped_index(mid);
+            //@ close [fnh]ref_initialized_::<VecDeque<T, A>>(self_ref_nh)();
+            //@ close_frac_borrow(fnh, ref_initialized_(self_ref_nh));
+            //@ end_lifetime(k_nh);
+            //@ end_share_VecDeque(self);
+            nh
+        };
+        //@ assert *self |-> ?self_e1;
+        //@ open VecDeque_raw(t, self_e1, alloc_id, buf_ptr, cap, head, len);
+        //@ open_points_to(self);
+        self.head = new_h;
+        //@ close_points_to(self);
+        //@ assert *self |-> ?self_e2;
+        //@ close VecDeque_raw(t, self_e2, alloc_id, buf_ptr, cap, new_h.0, len);
+        /*@
+        {
+            if std::mem::size_of::<T>() == 0 {
+                open WrapCopyResultOpt_::<T>(alloc_id.lft, buf_ptr, cap, head, dst_idx, mid, []);
+                ZST_RingBuf_rehead::<T>(alloc_id.lft, t, buf_ptr, cap, head, new_h.0, len);
+            } else if mid == 0 {
+                open WrapCopyResultOpt_::<T>(alloc_id.lft, buf_ptr, cap, head, dst_idx, 0, []);
+                open WrapCopyResult_::<T>(alloc_id.lft, buf_ptr, cap, head, dst_idx, 0, []);
+                open RingArc_::<T>(alloc_id.lft, buf_ptr, cap, head, 0, []);
+                open array_at_lft_::<T>(alloc_id.lft, buf_ptr + head, 0, []);
+                close RingBuf::<T>(alloc_id.lft, t, buf_ptr, cap, new_h.0, len);
+            } else {
+                open WrapCopyResultOpt_::<T>(alloc_id.lft, buf_ptr, cap, head, dst_idx, mid, map(some, take(mid, elems_all)));
+                open WrapCopyResult_::<T>(alloc_id.lft, buf_ptr, cap, head, dst_idx, mid, map(some, take(mid, elems_all)));
+                RingArc__join::<T>(alloc_id.lft, buf_ptr, cap, new_h.0, len - mid, mid);
+                let a_part = take(mid, elems_all);
+                let b_part = drop(mid, elems_all);
+                my_map_append(some, b_part, a_part);
+                foreach_split(elems_all, own::<T>(t), mid);
+                foreach_append(b_part, a_part);
+                if mid < cap - len {
+                    ParkedRingArc__join::<T>(alloc_id.lft, buf_ptr, cap, wrap_idx_fix(dst_idx + mid, cap), cap - len - mid, mid);
+                }
+                arcs_to_RingBuf::<T>(alloc_id.lft, t, buf_ptr, cap, new_h.0, len, append(b_part, a_part));
+            }
+        }
+        @*/
     }
 
-    unsafe fn rotate_right_inner(&mut self, k: usize) {
-        debug_assert!(k * 2 <= self.len());
-        self.head = self.wrap_sub(self.head, k);
+    unsafe fn rotate_right_inner(&mut self, k: usize)
+    /*@
+    req thread_token(?t) &*&
+        *self |-> ?self0 &*& VecDeque_raw(t, self0, ?alloc_id, ?buf_ptr, ?cap, ?head, ?len) &*&
+        RingBuf::<T>(alloc_id.lft, t, buf_ptr, cap, head, len) &*&
+        k * 2 <= len;
+    @*/
+    /*@
+    ens thread_token(t) &*&
+        *self |-> ?self1 &*& VecDeque_raw(t, self1, alloc_id, buf_ptr, cap, ?new_head, len) &*&
+        RingBuf::<T>(alloc_id.lft, t, buf_ptr, cap, new_head, len);
+    @*/
+    {
+        //@ VecDeque_raw_inv2();
+        if cfg!(debug_assertions) { //~allow_dead_code
+            let k2 = k * 2;
+            //@ let k_d = begin_lifetime();
+            //@ share_VecDeque(k_d, self);
+            //@ let self_ref_d = precreate_ref(self);
+            //@ init_ref_VecDeque_k(k_d, self_ref_d);
+            //@ open_frac_borrow(k_d, ref_initialized_(self_ref_d), 1/2);
+            //@ open [?fd]ref_initialized_::<VecDeque<T, A>>(self_ref_d)();
+            let l = self.len();
+            //@ close [fd]ref_initialized_::<VecDeque<T, A>>(self_ref_d)();
+            //@ close_frac_borrow(fd, ref_initialized_(self_ref_d));
+            //@ end_lifetime(k_d);
+            //@ end_share_VecDeque(self);
+            //@ VecDeque_raw_inv2();
+            if !(k2 <= l) {
+                unsafe { core::hint::unreachable_unchecked(); }
+            }
+        }
+        let new_h = {
+            //@ let k_ws = begin_lifetime();
+            //@ share_VecDeque(k_ws, self);
+            //@ let self_ref_ws = precreate_ref(self);
+            //@ init_ref_VecDeque_k(k_ws, self_ref_ws);
+            //@ open_frac_borrow(k_ws, ref_initialized_(self_ref_ws), 1/2);
+            //@ open [?fws]ref_initialized_::<VecDeque<T, A>>(self_ref_ws)();
+            let nh = self.wrap_sub(
+                {
+                    //@ open VecDeque_share_(k_ws, t, self, alloc_id, buf_ptr, cap, head, len);
+                    //@ open_frac_borrow(k_ws, VecDeque_frac_borrow_content(self, head, len), 1/4);
+                    //@ open [?fhws]VecDeque_frac_borrow_content::<T, A>(self, head, len)();
+                    let h0 = self.head;
+                    //@ close [fhws]VecDeque_frac_borrow_content::<T, A>(self, head, len)();
+                    //@ close_frac_borrow(fhws, VecDeque_frac_borrow_content(self, head, len));
+                    h0
+                },
+                k,
+            );
+            //@ close [fws]ref_initialized_::<VecDeque<T, A>>(self_ref_ws)();
+            //@ close_frac_borrow(fws, ref_initialized_(self_ref_ws));
+            //@ end_lifetime(k_ws);
+            //@ end_share_VecDeque(self);
+            nh
+        };
+        //@ assert *self |-> ?self_e1;
+        //@ open VecDeque_raw(t, self_e1, alloc_id, buf_ptr, cap, head, len);
+        //@ open_points_to(self);
+        self.head = new_h;
+        //@ close_points_to(self);
+        //@ assert *self |-> ?self_e2;
+        //@ close VecDeque_raw(t, self_e2, alloc_id, buf_ptr, cap, new_h.0, len);
+        //@ VecDeque_raw_inv2();
+        //@ let src_idx = wrap_idx_fix(new_h.0 + len, cap);
+        /*@
+        let elems_all: list<T> = [];
+        {
+            if std::mem::size_of::<T>() == 0 {
+                close WrapCopySrcDstOpt_::<T>(alloc_id.lft, buf_ptr, cap, src_idx, new_h.0, k, []);
+            } else if k == 0 {
+                open RingBuf::<T>(alloc_id.lft, t, buf_ptr, cap, head, len);
+                close array_at_lft_::<T>(alloc_id.lft, buf_ptr + src_idx, 0, []);
+                close RingArc_::<T>(alloc_id.lft, buf_ptr, cap, src_idx, 0, []);
+                close WrapCopySrcDst_::<T>(alloc_id.lft, buf_ptr, cap, src_idx, new_h.0, 0, []);
+                close WrapCopySrcDstOpt_::<T>(alloc_id.lft, buf_ptr, cap, src_idx, new_h.0, 0, []);
+            } else {
+                RingBuf_to_arcs::<T>(alloc_id.lft, t, buf_ptr, cap, head, len);
+                assert RingArc_::<T>(alloc_id.lft, buf_ptr, cap, head, len, map(some, ?es));
+                elems_all = es;
+                RingArc__split::<T>(alloc_id.lft, buf_ptr, cap, head, len, len - k);
+                my_map_take_drop(some, len - k, es);
+                if k < cap - len {
+                    ParkedRingArc__split::<T>(alloc_id.lft, buf_ptr, cap, wrap_idx_fix(head + len, cap), cap - len, cap - len - k);
+                }
+                close WrapCopySrcDst_::<T>(alloc_id.lft, buf_ptr, cap, src_idx, new_h.0, k, map(some, drop(len - k, es)));
+                close WrapCopySrcDstOpt_::<T>(alloc_id.lft, buf_ptr, cap, src_idx, new_h.0, k, map(some, drop(len - k, es)));
+            }
+        }
+        @*/
         // SAFETY: Upheld by caller.
         unsafe {
-            self.wrap_copy(self.to_wrapped_index(self.len), self.head, k);
+            self.wrap_copy(
+                {
+                    //@ let k_tw = begin_lifetime();
+                    //@ share_VecDeque(k_tw, self);
+                    //@ let self_ref_tw = precreate_ref(self);
+                    //@ init_ref_VecDeque_k(k_tw, self_ref_tw);
+                    //@ open_frac_borrow(k_tw, ref_initialized_(self_ref_tw), 1/2);
+                    //@ open [?ftw]ref_initialized_::<VecDeque<T, A>>(self_ref_tw)();
+                    let w = self.to_wrapped_index({
+                        //@ open VecDeque_share_(k_tw, t, self, alloc_id, buf_ptr, cap, new_h.0, len);
+                        //@ open_frac_borrow(k_tw, VecDeque_frac_borrow_content(self, new_h.0, len), 1/4);
+                        //@ open [?fltw]VecDeque_frac_borrow_content::<T, A>(self, new_h.0, len)();
+                        let l_val = self.len;
+                        //@ close [fltw]VecDeque_frac_borrow_content::<T, A>(self, new_h.0, len)();
+                        //@ close_frac_borrow(fltw, VecDeque_frac_borrow_content(self, new_h.0, len));
+                        l_val
+                    });
+                    //@ close [ftw]ref_initialized_::<VecDeque<T, A>>(self_ref_tw)();
+                    //@ close_frac_borrow(ftw, ref_initialized_(self_ref_tw));
+                    //@ end_lifetime(k_tw);
+                    //@ end_share_VecDeque(self);
+                    //@ VecDeque_raw_inv2();
+                    w
+                },
+                {
+                    //@ open_points_to(self);
+                    let h = self.head;
+                    //@ close_points_to(self);
+                    h
+                },
+                k,
+            );
         }
+        /*@
+        {
+            if std::mem::size_of::<T>() == 0 {
+                open WrapCopyResultOpt_::<T>(alloc_id.lft, buf_ptr, cap, src_idx, new_h.0, k, []);
+                ZST_RingBuf_rehead::<T>(alloc_id.lft, t, buf_ptr, cap, head, new_h.0, len);
+            } else if k == 0 {
+                open WrapCopyResultOpt_::<T>(alloc_id.lft, buf_ptr, cap, src_idx, new_h.0, 0, []);
+                open WrapCopyResult_::<T>(alloc_id.lft, buf_ptr, cap, src_idx, new_h.0, 0, []);
+                open RingArc_::<T>(alloc_id.lft, buf_ptr, cap, src_idx, 0, []);
+                open array_at_lft_::<T>(alloc_id.lft, buf_ptr + src_idx, 0, []);
+                close RingBuf::<T>(alloc_id.lft, t, buf_ptr, cap, new_h.0, len);
+            } else {
+                open WrapCopyResultOpt_::<T>(alloc_id.lft, buf_ptr, cap, src_idx, new_h.0, k, map(some, drop(len - k, elems_all)));
+                open WrapCopyResult_::<T>(alloc_id.lft, buf_ptr, cap, src_idx, new_h.0, k, map(some, drop(len - k, elems_all)));
+                RingArc__join::<T>(alloc_id.lft, buf_ptr, cap, new_h.0, k, len - k);
+                let a_part = take(len - k, elems_all);
+                let b_part = drop(len - k, elems_all);
+                my_map_append(some, b_part, a_part);
+                foreach_split(elems_all, own::<T>(t), len - k);
+                foreach_append(b_part, a_part);
+                if k < cap - len {
+                    ParkedRingArc__join::<T>(alloc_id.lft, buf_ptr, cap, src_idx, k, cap - len - k);
+                }
+                arcs_to_RingBuf::<T>(alloc_id.lft, t, buf_ptr, cap, new_h.0, len, append(b_part, a_part));
+            }
+        }
+        @*/
     }
 
     /// Binary searches this `VecDeque` for a given element.
@@ -6558,6 +7610,24 @@ unsafe fn wrapped_index_add_usize__VeriFast_wrapper(a: WrappedIndex, b: usize) -
 //@ assume_correct
 {
     a + b
+}
+
+unsafe fn wrapped_index_eq__VeriFast_wrapper(a: WrappedIndex, b: WrappedIndex) -> bool
+//@ req true;
+//@ ens result == (a.0 == b.0);
+//@ on_unwind_ens false;
+//@ assume_correct
+{
+    a == b
+}
+
+unsafe fn wrapped_index_lt_val__VeriFast_wrapper(a: WrappedIndex, b: usize) -> bool
+//@ req true;
+//@ ens result == (a.0 < b);
+//@ on_unwind_ens false;
+//@ assume_correct
+{
+    a < b
 }
 
 fn slice_as_ptr__VeriFast_wrapper<T>(s: &[T]) -> *const T
