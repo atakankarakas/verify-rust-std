@@ -4086,10 +4086,10 @@ impl<T, A: Allocator> VecDeque<T, A> {
     /// Assumes no wrapping around happens.
     /// Assumes capacity is sufficient.
     #[inline]
-    unsafe fn write_iter(
+    unsafe fn write_iter<I: Iterator<Item = T>>(
         &mut self,
         dst: WrappedIndex,
-        iter: impl Iterator<Item = T>,
+        iter: I,
         written: &mut usize,
     )
     /*@
@@ -4133,10 +4133,10 @@ impl<T, A: Allocator> VecDeque<T, A> {
     ///
     /// Assumes that `iter` yields at most `len` items.
     /// Assumes capacity is sufficient.
-    unsafe fn write_iter_wrapping(
+    unsafe fn write_iter_wrapping<I: Iterator<Item = T>>(
         &mut self,
         dst: WrappedIndex,
-        mut iter: impl Iterator<Item = T>,
+        mut iter: I,
         len: usize,
     ) -> usize
     /*@
