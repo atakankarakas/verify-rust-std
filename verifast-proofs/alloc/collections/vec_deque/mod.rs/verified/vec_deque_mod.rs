@@ -1799,182 +1799,6 @@ lem wc_case4_finish<T>(k: lifetime_t, ptr: *T, cap: usize, src: usize, dst: usiz
     close WrapCopyResultOpt_::<T>(false, k, ptr, cap, src, dst, len, vs);
 }
 
-pred RotateLeftCtx<T>(is_zst: bool, lft: lifetime_t, t: thread_id_t, ptr: *T, cap: usize, head: usize, len: usize, mid: usize, vs: list<option<T>>) =
-    if is_zst {
-        RingBuf::<T>(lft, t, ptr, cap, head, len) &*& vs == []
-    } else if mid == 0 {
-        RingBuf::<T>(lft, t, ptr, cap, head, len) &*& vs == []
-    } else {
-        foreach(?es, own::<T>(t)) &*& length(es) == len &*&
-        vs == map(some, take(mid, es)) &*&
-        RingArc_::<T>(lft, ptr, cap, wrap_idx_fix(head + mid, cap), len - mid, map(some, drop(mid, es))) &*&
-        if mid < cap - len {
-            ParkedRingArc_::<T>(lft, ptr, cap, wrap_idx_fix(wrap_idx_fix(head + len, cap) + mid, cap), cap - len - mid)
-        } else {
-            true
-        }
-    };
-
-lem rotate_left_prep<T>(is_zst: bool, lft: lifetime_t, t: thread_id_t, ptr: *T, cap: usize, head: usize, len: usize, mid: usize)
-    req is_zst == (std::mem::size_of::<T>() == 0) &*&
-        (if is_zst { cap == usize::MAX } else { cap <= isize::MAX }) &*&
-        0 <= mid &*& mid * 2 <= len &*& len <= cap &*&
-        RingBuf::<T>(lft, t, ptr, cap, head, len);
-    ens WrapCopySrcDstOpt_::<T>(is_zst, lft, ptr, cap, head, wrap_idx(wrapping_add_usize(head, len), cap), mid, ?vs) &*&
-        RotateLeftCtx::<T>(is_zst, lft, t, ptr, cap, head, len, mid, vs);
-{
-    let dst_idx = wrap_idx(wrapping_add_usize(head, len), cap);
-    if is_zst {
-        close WrapCopySrcDstOpt_::<T>(true, lft, ptr, cap, head, dst_idx, mid, []);
-        close RotateLeftCtx::<T>(true, lft, t, ptr, cap, head, len, mid, []);
-    } else if mid == 0 {
-        open RingBuf::<T>(lft, t, ptr, cap, head, len);
-        close array_at_lft_::<T>(lft, ptr + head, 0, []);
-        close RingArc_::<T>(lft, ptr, cap, head, 0, []);
-        close RingBuf::<T>(lft, t, ptr, cap, head, len);
-        close WrapCopySrcDst_::<T>(lft, ptr, cap, head, dst_idx, 0, []);
-        close WrapCopySrcDstOpt_::<T>(false, lft, ptr, cap, head, dst_idx, 0, []);
-        close RotateLeftCtx::<T>(false, lft, t, ptr, cap, head, len, 0, []);
-    } else {
-        RingBuf_to_arcs::<T>(lft, t, ptr, cap, head, len);
-        assert foreach(?es, own::<T>(t));
-        RingArc__split::<T>(lft, ptr, cap, head, len, mid);
-        my_map_take_drop(some, mid, es);
-        if mid < cap - len {
-            ParkedRingArc__split::<T>(lft, ptr, cap, dst_idx, cap - len, mid);
-        }
-        close WrapCopySrcDst_::<T>(lft, ptr, cap, head, dst_idx, mid, map(some, take(mid, es)));
-        close WrapCopySrcDstOpt_::<T>(false, lft, ptr, cap, head, dst_idx, mid, map(some, take(mid, es)));
-        close RotateLeftCtx::<T>(false, lft, t, ptr, cap, head, len, mid, map(some, take(mid, es)));
-    }
-}
-
-lem rotate_left_finish<T>(is_zst: bool, lft: lifetime_t, t: thread_id_t, ptr: *T, cap: usize, head: usize, new_head: usize, len: usize, mid: usize, vs: list<option<T>>)
-    req is_zst == (std::mem::size_of::<T>() == 0) &*&
-        (if is_zst { cap == usize::MAX } else { cap <= isize::MAX }) &*&
-        0 <= mid &*& mid * 2 <= len &*& len <= cap &*&
-        new_head == wrap_idx(wrapping_add_usize(head, mid), cap) &*&
-        (if cap == 0 { head == 0 &*& new_head == 0 } else { 0 <= head &*& head < cap &*& 0 <= new_head &*& new_head < cap }) &*&
-        WrapCopyResultOpt_::<T>(is_zst, lft, ptr, cap, head, wrap_idx(wrapping_add_usize(head, len), cap), mid, vs) &*&
-        RotateLeftCtx::<T>(is_zst, lft, t, ptr, cap, head, len, mid, vs);
-    ens RingBuf::<T>(lft, t, ptr, cap, new_head, len);
-{
-    let dst_idx = wrap_idx(wrapping_add_usize(head, len), cap);
-    open RotateLeftCtx::<T>(is_zst, lft, t, ptr, cap, head, len, mid, vs);
-    if is_zst {
-        open WrapCopyResultOpt_::<T>(true, lft, ptr, cap, head, dst_idx, mid, vs);
-        ZST_RingBuf_rehead::<T>(lft, t, ptr, cap, head, new_head, len);
-    } else if mid == 0 {
-        open WrapCopyResultOpt_::<T>(false, lft, ptr, cap, head, dst_idx, 0, vs);
-        open WrapCopyResult_::<T>(lft, ptr, cap, head, dst_idx, 0, vs);
-        open RingArc_::<T>(lft, ptr, cap, head, 0, vs);
-        open array_at_lft_::<T>(lft, ptr + head, 0, vs);
-    } else {
-        assert foreach(?es, own::<T>(t));
-        open WrapCopyResultOpt_::<T>(false, lft, ptr, cap, head, dst_idx, mid, vs);
-        open WrapCopyResult_::<T>(lft, ptr, cap, head, dst_idx, mid, vs);
-        RingArc__join::<T>(lft, ptr, cap, new_head, len - mid, mid);
-        let a_part = take(mid, es);
-        let b_part = drop(mid, es);
-        my_map_append(some, b_part, a_part);
-        foreach_split(es, own::<T>(t), mid);
-        foreach_append(b_part, a_part);
-        if mid < cap - len {
-            ParkedRingArc__join::<T>(lft, ptr, cap, wrap_idx_fix(dst_idx + mid, cap), cap - len - mid, mid);
-        }
-        arcs_to_RingBuf::<T>(lft, t, ptr, cap, new_head, len, append(b_part, a_part));
-    }
-}
-
-pred RotateRightCtx<T>(is_zst: bool, lft: lifetime_t, t: thread_id_t, ptr: *T, cap: usize, head: usize, new_head: usize, len: usize, k: usize, vs: list<option<T>>) =
-    if is_zst {
-        RingBuf::<T>(lft, t, ptr, cap, head, len) &*& vs == []
-    } else if k == 0 {
-        RingBuf::<T>(lft, t, ptr, cap, head, len) &*& vs == []
-    } else {
-        foreach(?es, own::<T>(t)) &*& length(es) == len &*&
-        vs == map(some, drop(len - k, es)) &*&
-        RingArc_::<T>(lft, ptr, cap, head, len - k, map(some, take(len - k, es))) &*&
-        if k < cap - len {
-            ParkedRingArc_::<T>(lft, ptr, cap, wrap_idx_fix(head + len, cap), cap - len - k)
-        } else {
-            true
-        }
-    };
-
-lem rotate_right_prep<T>(is_zst: bool, lft: lifetime_t, t: thread_id_t, ptr: *T, cap: usize, head: usize, new_head: usize, len: usize, k: usize)
-    req is_zst == (std::mem::size_of::<T>() == 0) &*&
-        (if is_zst { cap == usize::MAX } else { cap <= isize::MAX }) &*&
-        0 <= k &*& k * 2 <= len &*& len <= cap &*&
-        (if cap == 0 { head == 0 &*& new_head == 0 } else { 0 <= head &*& head < cap &*& 0 <= new_head &*& new_head < cap }) &*&
-        (if is_zst || cap == 0 { true } else { new_head == wrap_sub_fix(head, k, cap) }) &*&
-        RingBuf::<T>(lft, t, ptr, cap, head, len);
-    ens WrapCopySrcDstOpt_::<T>(is_zst, lft, ptr, cap, wrap_idx(wrapping_add_usize(new_head, len), cap), new_head, k, ?vs) &*&
-        RotateRightCtx::<T>(is_zst, lft, t, ptr, cap, head, new_head, len, k, vs);
-{
-    let src_idx = wrap_idx(wrapping_add_usize(new_head, len), cap);
-    if is_zst {
-        close WrapCopySrcDstOpt_::<T>(true, lft, ptr, cap, src_idx, new_head, k, []);
-        close RotateRightCtx::<T>(true, lft, t, ptr, cap, head, new_head, len, k, []);
-    } else if k == 0 {
-        open RingBuf::<T>(lft, t, ptr, cap, head, len);
-        close array_at_lft_::<T>(lft, ptr + src_idx, 0, []);
-        close RingArc_::<T>(lft, ptr, cap, src_idx, 0, []);
-        close RingBuf::<T>(lft, t, ptr, cap, head, len);
-        close WrapCopySrcDst_::<T>(lft, ptr, cap, src_idx, new_head, 0, []);
-        close WrapCopySrcDstOpt_::<T>(false, lft, ptr, cap, src_idx, new_head, 0, []);
-        close RotateRightCtx::<T>(false, lft, t, ptr, cap, head, new_head, len, 0, []);
-    } else {
-        RingBuf_to_arcs::<T>(lft, t, ptr, cap, head, len);
-        assert foreach(?es, own::<T>(t));
-        RingArc__split::<T>(lft, ptr, cap, head, len, len - k);
-        my_map_take_drop(some, len - k, es);
-        if k < cap - len {
-            ParkedRingArc__split::<T>(lft, ptr, cap, wrap_idx_fix(head + len, cap), cap - len, cap - len - k);
-        }
-        close WrapCopySrcDst_::<T>(lft, ptr, cap, src_idx, new_head, k, map(some, drop(len - k, es)));
-        close WrapCopySrcDstOpt_::<T>(false, lft, ptr, cap, src_idx, new_head, k, map(some, drop(len - k, es)));
-        close RotateRightCtx::<T>(false, lft, t, ptr, cap, head, new_head, len, k, map(some, drop(len - k, es)));
-    }
-}
-
-lem rotate_right_finish<T>(is_zst: bool, lft: lifetime_t, t: thread_id_t, ptr: *T, cap: usize, head: usize, new_head: usize, len: usize, k: usize, vs: list<option<T>>)
-    req is_zst == (std::mem::size_of::<T>() == 0) &*&
-        (if is_zst { cap == usize::MAX } else { cap <= isize::MAX }) &*&
-        0 <= k &*& k * 2 <= len &*& len <= cap &*&
-        (if cap == 0 { head == 0 &*& new_head == 0 } else { 0 <= head &*& head < cap &*& 0 <= new_head &*& new_head < cap }) &*&
-        (if is_zst || cap == 0 { true } else { new_head == wrap_sub_fix(head, k, cap) }) &*&
-        WrapCopyResultOpt_::<T>(is_zst, lft, ptr, cap, wrap_idx(wrapping_add_usize(new_head, len), cap), new_head, k, vs) &*&
-        RotateRightCtx::<T>(is_zst, lft, t, ptr, cap, head, new_head, len, k, vs);
-    ens RingBuf::<T>(lft, t, ptr, cap, new_head, len);
-{
-    let src_idx = wrap_idx(wrapping_add_usize(new_head, len), cap);
-    open RotateRightCtx::<T>(is_zst, lft, t, ptr, cap, head, new_head, len, k, vs);
-    if is_zst {
-        open WrapCopyResultOpt_::<T>(true, lft, ptr, cap, src_idx, new_head, k, vs);
-        ZST_RingBuf_rehead::<T>(lft, t, ptr, cap, head, new_head, len);
-    } else if k == 0 {
-        open WrapCopyResultOpt_::<T>(false, lft, ptr, cap, src_idx, new_head, 0, vs);
-        open WrapCopyResult_::<T>(lft, ptr, cap, src_idx, new_head, 0, vs);
-        open RingArc_::<T>(lft, ptr, cap, src_idx, 0, vs);
-        open array_at_lft_::<T>(lft, ptr + src_idx, 0, vs);
-    } else {
-        assert foreach(?es, own::<T>(t));
-        open WrapCopyResultOpt_::<T>(false, lft, ptr, cap, src_idx, new_head, k, vs);
-        open WrapCopyResult_::<T>(lft, ptr, cap, src_idx, new_head, k, vs);
-        RingArc__join::<T>(lft, ptr, cap, new_head, k, len - k);
-        let a_part = take(len - k, es);
-        let b_part = drop(len - k, es);
-        my_map_append(some, b_part, a_part);
-        foreach_split(es, own::<T>(t), len - k);
-        foreach_append(b_part, a_part);
-        if k < cap - len {
-            ParkedRingArc__join::<T>(lft, ptr, cap, src_idx, k, cap - len - k);
-        }
-        arcs_to_RingBuf::<T>(lft, t, ptr, cap, new_head, len, append(b_part, a_part));
-    }
-}
-
 lem RingArc__split<T>(k: lifetime_t, ptr: *T, cap: usize, start: usize, n: usize, m: usize)
     req std::mem::size_of::<T>() != 0 &*& 0 < cap &*& 0 < m &*& m < n &*&
         RingArc_::<T>(k, ptr, cap, start, n, ?vs);
@@ -2171,6 +1995,182 @@ lem arcs_to_RingBuf<T>(lft: lifetime_t, t: thread_id_t, ptr: *T, cap: usize, hea
         foreach_split(elems, own::<T>(t), cap - head);
         open ParkedArrayAtLft_::<T>(lft, ptr + (head + len - cap), cap - len);
         close RingBuf::<T>(lft, t, ptr, cap, head, len);
+    }
+}
+
+pred RotateLeftCtx<T>(is_zst: bool, lft: lifetime_t, t: thread_id_t, ptr: *T, cap: usize, head: usize, len: usize, mid: usize, vs: list<option<T>>) =
+    if is_zst {
+        RingBuf::<T>(lft, t, ptr, cap, head, len) &*& vs == []
+    } else if mid == 0 {
+        RingBuf::<T>(lft, t, ptr, cap, head, len) &*& vs == []
+    } else {
+        foreach(?es, own::<T>(t)) &*& length(es) == len &*&
+        vs == map(some, take(mid, es)) &*&
+        RingArc_::<T>(lft, ptr, cap, wrap_idx_fix(head + mid, cap), len - mid, map(some, drop(mid, es))) &*&
+        if mid < cap - len {
+            ParkedRingArc_::<T>(lft, ptr, cap, wrap_idx_fix(wrap_idx_fix(head + len, cap) + mid, cap), cap - len - mid)
+        } else {
+            true
+        }
+    };
+
+lem rotate_left_prep<T>(is_zst: bool, lft: lifetime_t, t: thread_id_t, ptr: *T, cap: usize, head: usize, len: usize, mid: usize)
+    req is_zst == (std::mem::size_of::<T>() == 0) &*&
+        (if is_zst { cap == usize::MAX } else { cap <= isize::MAX }) &*&
+        0 <= mid &*& mid * 2 <= len &*& len <= cap &*&
+        RingBuf::<T>(lft, t, ptr, cap, head, len);
+    ens WrapCopySrcDstOpt_::<T>(is_zst, lft, ptr, cap, head, wrap_idx(wrapping_add_usize(head, len), cap), mid, ?vs) &*&
+        RotateLeftCtx::<T>(is_zst, lft, t, ptr, cap, head, len, mid, vs);
+{
+    let dst_idx = wrap_idx(wrapping_add_usize(head, len), cap);
+    if is_zst {
+        close WrapCopySrcDstOpt_::<T>(true, lft, ptr, cap, head, dst_idx, mid, []);
+        close RotateLeftCtx::<T>(true, lft, t, ptr, cap, head, len, mid, []);
+    } else if mid == 0 {
+        open RingBuf::<T>(lft, t, ptr, cap, head, len);
+        close array_at_lft_::<T>(lft, ptr + head, 0, []);
+        close RingArc_::<T>(lft, ptr, cap, head, 0, []);
+        close RingBuf::<T>(lft, t, ptr, cap, head, len);
+        close WrapCopySrcDst_::<T>(lft, ptr, cap, head, dst_idx, 0, []);
+        close WrapCopySrcDstOpt_::<T>(false, lft, ptr, cap, head, dst_idx, 0, []);
+        close RotateLeftCtx::<T>(false, lft, t, ptr, cap, head, len, 0, []);
+    } else {
+        RingBuf_to_arcs::<T>(lft, t, ptr, cap, head, len);
+        assert foreach(?es, own::<T>(t));
+        RingArc__split::<T>(lft, ptr, cap, head, len, mid);
+        my_map_take_drop(some, mid, es);
+        if mid < cap - len {
+            ParkedRingArc__split::<T>(lft, ptr, cap, dst_idx, cap - len, mid);
+        }
+        close WrapCopySrcDst_::<T>(lft, ptr, cap, head, dst_idx, mid, map(some, take(mid, es)));
+        close WrapCopySrcDstOpt_::<T>(false, lft, ptr, cap, head, dst_idx, mid, map(some, take(mid, es)));
+        close RotateLeftCtx::<T>(false, lft, t, ptr, cap, head, len, mid, map(some, take(mid, es)));
+    }
+}
+
+lem rotate_left_finish<T>(is_zst: bool, lft: lifetime_t, t: thread_id_t, ptr: *T, cap: usize, head: usize, new_head: usize, len: usize, mid: usize, vs: list<option<T>>)
+    req is_zst == (std::mem::size_of::<T>() == 0) &*&
+        (if is_zst { cap == usize::MAX } else { cap <= isize::MAX }) &*&
+        0 <= mid &*& mid * 2 <= len &*& len <= cap &*&
+        new_head == wrap_idx(wrapping_add_usize(head, mid), cap) &*&
+        (if cap == 0 { head == 0 &*& new_head == 0 } else { 0 <= head &*& head < cap &*& 0 <= new_head &*& new_head < cap }) &*&
+        WrapCopyResultOpt_::<T>(is_zst, lft, ptr, cap, head, wrap_idx(wrapping_add_usize(head, len), cap), mid, vs) &*&
+        RotateLeftCtx::<T>(is_zst, lft, t, ptr, cap, head, len, mid, vs);
+    ens RingBuf::<T>(lft, t, ptr, cap, new_head, len);
+{
+    let dst_idx = wrap_idx(wrapping_add_usize(head, len), cap);
+    open RotateLeftCtx::<T>(is_zst, lft, t, ptr, cap, head, len, mid, vs);
+    if is_zst {
+        open WrapCopyResultOpt_::<T>(true, lft, ptr, cap, head, dst_idx, mid, vs);
+        ZST_RingBuf_rehead::<T>(lft, t, ptr, cap, head, new_head, len);
+    } else if mid == 0 {
+        open WrapCopyResultOpt_::<T>(false, lft, ptr, cap, head, dst_idx, 0, vs);
+        open WrapCopyResult_::<T>(lft, ptr, cap, head, dst_idx, 0, vs);
+        open RingArc_::<T>(lft, ptr, cap, head, 0, vs);
+        open array_at_lft_::<T>(lft, ptr + head, 0, vs);
+    } else {
+        assert foreach(?es, own::<T>(t));
+        open WrapCopyResultOpt_::<T>(false, lft, ptr, cap, head, dst_idx, mid, vs);
+        open WrapCopyResult_::<T>(lft, ptr, cap, head, dst_idx, mid, vs);
+        RingArc__join::<T>(lft, ptr, cap, new_head, len - mid, mid);
+        let a_part = take(mid, es);
+        let b_part = drop(mid, es);
+        my_map_append(some, b_part, a_part);
+        foreach_split(es, own::<T>(t), mid);
+        foreach_append(b_part, a_part);
+        if mid < cap - len {
+            ParkedRingArc__join::<T>(lft, ptr, cap, wrap_idx_fix(dst_idx + mid, cap), cap - len - mid, mid);
+        }
+        arcs_to_RingBuf::<T>(lft, t, ptr, cap, new_head, len, append(b_part, a_part));
+    }
+}
+
+pred RotateRightCtx<T>(is_zst: bool, lft: lifetime_t, t: thread_id_t, ptr: *T, cap: usize, head: usize, new_head: usize, len: usize, k: usize, vs: list<option<T>>) =
+    if is_zst {
+        RingBuf::<T>(lft, t, ptr, cap, head, len) &*& vs == []
+    } else if k == 0 {
+        RingBuf::<T>(lft, t, ptr, cap, head, len) &*& vs == []
+    } else {
+        foreach(?es, own::<T>(t)) &*& length(es) == len &*&
+        vs == map(some, drop(len - k, es)) &*&
+        RingArc_::<T>(lft, ptr, cap, head, len - k, map(some, take(len - k, es))) &*&
+        if k < cap - len {
+            ParkedRingArc_::<T>(lft, ptr, cap, wrap_idx_fix(head + len, cap), cap - len - k)
+        } else {
+            true
+        }
+    };
+
+lem rotate_right_prep<T>(is_zst: bool, lft: lifetime_t, t: thread_id_t, ptr: *T, cap: usize, head: usize, new_head: usize, len: usize, k: usize)
+    req is_zst == (std::mem::size_of::<T>() == 0) &*&
+        (if is_zst { cap == usize::MAX } else { cap <= isize::MAX }) &*&
+        0 <= k &*& k * 2 <= len &*& len <= cap &*&
+        (if cap == 0 { head == 0 &*& new_head == 0 } else { 0 <= head &*& head < cap &*& 0 <= new_head &*& new_head < cap }) &*&
+        (if is_zst || cap == 0 { true } else { new_head == wrap_sub_fix(head, k, cap) }) &*&
+        RingBuf::<T>(lft, t, ptr, cap, head, len);
+    ens WrapCopySrcDstOpt_::<T>(is_zst, lft, ptr, cap, wrap_idx(wrapping_add_usize(new_head, len), cap), new_head, k, ?vs) &*&
+        RotateRightCtx::<T>(is_zst, lft, t, ptr, cap, head, new_head, len, k, vs);
+{
+    let src_idx = wrap_idx(wrapping_add_usize(new_head, len), cap);
+    if is_zst {
+        close WrapCopySrcDstOpt_::<T>(true, lft, ptr, cap, src_idx, new_head, k, []);
+        close RotateRightCtx::<T>(true, lft, t, ptr, cap, head, new_head, len, k, []);
+    } else if k == 0 {
+        open RingBuf::<T>(lft, t, ptr, cap, head, len);
+        close array_at_lft_::<T>(lft, ptr + src_idx, 0, []);
+        close RingArc_::<T>(lft, ptr, cap, src_idx, 0, []);
+        close RingBuf::<T>(lft, t, ptr, cap, head, len);
+        close WrapCopySrcDst_::<T>(lft, ptr, cap, src_idx, new_head, 0, []);
+        close WrapCopySrcDstOpt_::<T>(false, lft, ptr, cap, src_idx, new_head, 0, []);
+        close RotateRightCtx::<T>(false, lft, t, ptr, cap, head, new_head, len, 0, []);
+    } else {
+        RingBuf_to_arcs::<T>(lft, t, ptr, cap, head, len);
+        assert foreach(?es, own::<T>(t));
+        RingArc__split::<T>(lft, ptr, cap, head, len, len - k);
+        my_map_take_drop(some, len - k, es);
+        if k < cap - len {
+            ParkedRingArc__split::<T>(lft, ptr, cap, wrap_idx_fix(head + len, cap), cap - len, cap - len - k);
+        }
+        close WrapCopySrcDst_::<T>(lft, ptr, cap, src_idx, new_head, k, map(some, drop(len - k, es)));
+        close WrapCopySrcDstOpt_::<T>(false, lft, ptr, cap, src_idx, new_head, k, map(some, drop(len - k, es)));
+        close RotateRightCtx::<T>(false, lft, t, ptr, cap, head, new_head, len, k, map(some, drop(len - k, es)));
+    }
+}
+
+lem rotate_right_finish<T>(is_zst: bool, lft: lifetime_t, t: thread_id_t, ptr: *T, cap: usize, head: usize, new_head: usize, len: usize, k: usize, vs: list<option<T>>)
+    req is_zst == (std::mem::size_of::<T>() == 0) &*&
+        (if is_zst { cap == usize::MAX } else { cap <= isize::MAX }) &*&
+        0 <= k &*& k * 2 <= len &*& len <= cap &*&
+        (if cap == 0 { head == 0 &*& new_head == 0 } else { 0 <= head &*& head < cap &*& 0 <= new_head &*& new_head < cap }) &*&
+        (if is_zst || cap == 0 { true } else { new_head == wrap_sub_fix(head, k, cap) }) &*&
+        WrapCopyResultOpt_::<T>(is_zst, lft, ptr, cap, wrap_idx(wrapping_add_usize(new_head, len), cap), new_head, k, vs) &*&
+        RotateRightCtx::<T>(is_zst, lft, t, ptr, cap, head, new_head, len, k, vs);
+    ens RingBuf::<T>(lft, t, ptr, cap, new_head, len);
+{
+    let src_idx = wrap_idx(wrapping_add_usize(new_head, len), cap);
+    open RotateRightCtx::<T>(is_zst, lft, t, ptr, cap, head, new_head, len, k, vs);
+    if is_zst {
+        open WrapCopyResultOpt_::<T>(true, lft, ptr, cap, src_idx, new_head, k, vs);
+        ZST_RingBuf_rehead::<T>(lft, t, ptr, cap, head, new_head, len);
+    } else if k == 0 {
+        open WrapCopyResultOpt_::<T>(false, lft, ptr, cap, src_idx, new_head, 0, vs);
+        open WrapCopyResult_::<T>(lft, ptr, cap, src_idx, new_head, 0, vs);
+        open RingArc_::<T>(lft, ptr, cap, src_idx, 0, vs);
+        open array_at_lft_::<T>(lft, ptr + src_idx, 0, vs);
+    } else {
+        assert foreach(?es, own::<T>(t));
+        open WrapCopyResultOpt_::<T>(false, lft, ptr, cap, src_idx, new_head, k, vs);
+        open WrapCopyResult_::<T>(lft, ptr, cap, src_idx, new_head, k, vs);
+        RingArc__join::<T>(lft, ptr, cap, new_head, k, len - k);
+        let a_part = take(len - k, es);
+        let b_part = drop(len - k, es);
+        my_map_append(some, b_part, a_part);
+        foreach_split(es, own::<T>(t), len - k);
+        foreach_append(b_part, a_part);
+        if k < cap - len {
+            ParkedRingArc__join::<T>(lft, ptr, cap, src_idx, k, cap - len - k);
+        }
+        arcs_to_RingBuf::<T>(lft, t, ptr, cap, new_head, len, append(b_part, a_part));
     }
 }
 
