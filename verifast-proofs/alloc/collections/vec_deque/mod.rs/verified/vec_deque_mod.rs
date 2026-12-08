@@ -1830,8 +1830,8 @@ lem rotate_left_prep<T>(is_zst: bool, lft: lifetime_t, t: thread_id_t, ptr: *T, 
     } else if mid == 0 {
         open RingBuf::<T>(lft, t, ptr, cap, head, len);
         close array_at_lft_::<T>(lft, ptr + head, 0, []);
-        close RingBuf::<T>(lft, t, ptr, cap, head, len);
         close RingArc_::<T>(lft, ptr, cap, head, 0, []);
+        close RingBuf::<T>(lft, t, ptr, cap, head, len);
         close WrapCopySrcDst_::<T>(lft, ptr, cap, head, dst_idx, 0, []);
         close WrapCopySrcDstOpt_::<T>(false, lft, ptr, cap, head, dst_idx, 0, []);
         close RotateLeftCtx::<T>(false, lft, t, ptr, cap, head, len, 0, []);
@@ -1919,8 +1919,8 @@ lem rotate_right_prep<T>(is_zst: bool, lft: lifetime_t, t: thread_id_t, ptr: *T,
     } else if k == 0 {
         open RingBuf::<T>(lft, t, ptr, cap, head, len);
         close array_at_lft_::<T>(lft, ptr + src_idx, 0, []);
-        close RingBuf::<T>(lft, t, ptr, cap, head, len);
         close RingArc_::<T>(lft, ptr, cap, src_idx, 0, []);
+        close RingBuf::<T>(lft, t, ptr, cap, head, len);
         close WrapCopySrcDst_::<T>(lft, ptr, cap, src_idx, new_head, 0, []);
         close WrapCopySrcDstOpt_::<T>(false, lft, ptr, cap, src_idx, new_head, 0, []);
         close RotateRightCtx::<T>(false, lft, t, ptr, cap, head, new_head, len, 0, []);
