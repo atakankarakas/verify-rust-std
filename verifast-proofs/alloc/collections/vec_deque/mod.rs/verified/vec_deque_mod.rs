@@ -1457,6 +1457,17 @@ pred ParkedRingArc_<T>(k: lifetime_t, ptr: *T, cap: usize, start: usize, n: usiz
         ParkedArrayAtLft_::<T>(k, ptr, start + n - cap)
     };
 
+lem RingArc__mk_empty_parked<T>(k: lifetime_t, ptr: *T, cap: usize, start: usize, n: usize)
+    req 0 < cap &*& 0 < n &*& RingArc_::<T>(k, ptr, cap, start, n, ?vs);
+    ens RingArc_::<T>(k, ptr, cap, start, n, vs) &*& ParkedRingArc_::<T>(k, ptr, cap, start, 0);
+{
+    open RingArc_::<T>(k, ptr, cap, start, n, vs);
+    close array_at_lft_::<T>(k, ptr + start, 0, []);
+    close ParkedArrayAtLft_::<T>(k, ptr + start, 0);
+    close ParkedRingArc_::<T>(k, ptr, cap, start, 0);
+    close RingArc_::<T>(k, ptr, cap, start, n, vs);
+}
+
 pred WrapCopySrcDst_<T>(k: lifetime_t, ptr: *T, cap: usize, src: usize, dst: usize, len: usize; vs: list<option<T>>) =
     0 <= src &*& 0 <= dst &*& 0 <= len &*& len <= cap &*&
     (if cap == 0 { src == 0 &*& dst == 0 } else { src < cap &*& dst < cap }) &*&
@@ -2040,7 +2051,10 @@ lem rotate_left_prep<T>(is_zst: bool, lft: lifetime_t, t: thread_id_t, ptr: *T, 
         assert foreach(?es, own::<T>(t));
         RingArc__split::<T>(lft, ptr, cap, head, len, mid);
         my_map_take_drop(some, mid, es);
-        if mid < cap - len {
+        if len == cap {
+            open ParkedRingArc_::<T>(lft, ptr, cap, dst_idx, 0);
+            ParkedArrayAtLft__drop_empty::<T>(lft, ptr + dst_idx);
+        } else if mid < cap - len {
             ParkedRingArc__split::<T>(lft, ptr, cap, dst_idx, cap - len, mid);
         }
         close WrapCopySrcDst_::<T>(lft, ptr, cap, head, dst_idx, mid, map(some, take(mid, es)));
@@ -2079,7 +2093,9 @@ lem rotate_left_finish<T>(is_zst: bool, lft: lifetime_t, t: thread_id_t, ptr: *T
         my_map_append(some, b_part, a_part);
         foreach_split(es, own::<T>(t), mid);
         foreach_append(b_part, a_part);
-        if mid < cap - len {
+        if len == cap {
+            RingArc__mk_empty_parked::<T>(lft, ptr, cap, new_head, len);
+        } else if mid < cap - len {
             ParkedRingArc__join::<T>(lft, ptr, cap, wrap_idx_fix(dst_idx + mid, cap), cap - len - mid, mid);
         }
         arcs_to_RingBuf::<T>(lft, t, ptr, cap, new_head, len, append(b_part, a_part));
@@ -2129,7 +2145,10 @@ lem rotate_right_prep<T>(is_zst: bool, lft: lifetime_t, t: thread_id_t, ptr: *T,
         assert foreach(?es, own::<T>(t));
         RingArc__split::<T>(lft, ptr, cap, head, len, len - k);
         my_map_take_drop(some, len - k, es);
-        if k < cap - len {
+        if len == cap {
+            open ParkedRingArc_::<T>(lft, ptr, cap, wrap_idx_fix(head + len, cap), 0);
+            ParkedArrayAtLft__drop_empty::<T>(lft, ptr + wrap_idx_fix(head + len, cap));
+        } else if k < cap - len {
             ParkedRingArc__split::<T>(lft, ptr, cap, wrap_idx_fix(head + len, cap), cap - len, cap - len - k);
         }
         close WrapCopySrcDst_::<T>(lft, ptr, cap, src_idx, new_head, k, map(some, drop(len - k, es)));
@@ -2168,7 +2187,9 @@ lem rotate_right_finish<T>(is_zst: bool, lft: lifetime_t, t: thread_id_t, ptr: *
         my_map_append(some, b_part, a_part);
         foreach_split(es, own::<T>(t), len - k);
         foreach_append(b_part, a_part);
-        if k < cap - len {
+        if len == cap {
+            RingArc__mk_empty_parked::<T>(lft, ptr, cap, new_head, len);
+        } else if k < cap - len {
             ParkedRingArc__join::<T>(lft, ptr, cap, src_idx, k, cap - len - k);
         }
         arcs_to_RingBuf::<T>(lft, t, ptr, cap, new_head, len, append(b_part, a_part));
