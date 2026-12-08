@@ -2588,21 +2588,14 @@ impl<T, A: Allocator> VecDeque<T, A> {
         // can't use is_contiguous() because the capacity is already updated.
         //@ assert *self |-> ?self_a;
         //@ VecDeque_raw_inv2();
-        let mut rhs_val;
         //@ open_points_to(self);
         //@ let h_ref = precreate_ref(&(*self).head);
         //@ init_ref_readonly(h_ref, 1/2);
         let is_contig = unsafe { wrapped_index_le_usize__VeriFast_wrapper(
             &self.head,
-            {
-                rhs_val = old_capacity - self.len;
-                //@ let rhs_ref = precreate_ref(&rhs_val);
-                //@ init_ref_readonly(rhs_ref, 1/2);
-                &rhs_val
-            },
+            old_capacity - self.len,
         ) };
         //@ end_ref_readonly(h_ref);
-        //@ end_ref_readonly(rhs_ref);
         //@ close_points_to(self);
         if is_contig {
             // A
@@ -2724,7 +2717,6 @@ impl<T, A: Allocator> VecDeque<T, A> {
             //@ open [?fhe]VecDeque_frac_borrow_content::<T, A>(self, fin_h, len)();
             //@ let h_ref_e = precreate_ref(&(*self).head);
             //@ init_ref_readonly(h_ref_e, 1/2);
-            let mut c_e1;
             let head_lt_cap = unsafe { wrapped_index_lt_usize__VeriFast_wrapper(
                 &self.head,
                 {
@@ -2732,16 +2724,13 @@ impl<T, A: Allocator> VecDeque<T, A> {
                     //@ init_ref_VecDeque_k(k_e, self_ref_e1);
                     //@ open_frac_borrow(k_e, ref_initialized_(self_ref_e1), 1/4);
                     //@ open [?fe1]ref_initialized_::<VecDeque<T, A>>(self_ref_e1)();
-                    c_e1 = self.capacity();
+                    let c_e1 = self.capacity();
                     //@ close [fe1]ref_initialized_::<VecDeque<T, A>>(self_ref_e1)();
                     //@ close_frac_borrow(fe1, ref_initialized_(self_ref_e1));
-                    //@ let c_ref_e = precreate_ref(&c_e1);
-                    //@ init_ref_readonly(c_ref_e, 1/2);
-                    &c_e1
+                    c_e1
                 },
             ) };
             //@ end_ref_readonly(h_ref_e);
-            //@ end_ref_readonly(c_ref_e);
             //@ close [fhe]VecDeque_frac_borrow_content::<T, A>(self, fin_h, len)();
             //@ close_frac_borrow(fhe, VecDeque_frac_borrow_content(self, fin_h, len));
             let ok = if head_lt_cap {
@@ -3520,21 +3509,14 @@ impl<T, A: Allocator> VecDeque<T, A> {
         //@ VecDeque_raw_inv2();
         // Moral equivalent of self.head + self.len <= target_cap. Won't overflow
         // because `self.len <= target_cap`.
-        let mut rhs_val;
         //@ open_points_to(self);
         //@ let h_ref = precreate_ref(&(*self).head);
         //@ init_ref_readonly(h_ref, 1/2);
         let is_contig = unsafe { wrapped_index_le_usize__VeriFast_wrapper(
             &self.head,
-            {
-                rhs_val = target_cap - self.len;
-                //@ let rhs_ref = precreate_ref(&rhs_val);
-                //@ init_ref_readonly(rhs_ref, 1/2);
-                &rhs_val
-            },
+            target_cap - self.len,
         ) };
         //@ end_ref_readonly(h_ref);
-        //@ end_ref_readonly(rhs_ref);
         //@ close_points_to(self);
         if is_contig {
             // The deque's buffer is contiguous, so no need to copy anything around.
@@ -6572,22 +6554,22 @@ unsafe fn wrapped_index_add_usize__VeriFast_wrapper(a: WrappedIndex, b: usize) -
     a + b
 }
 
-unsafe fn wrapped_index_le_usize__VeriFast_wrapper(a: &WrappedIndex, b: &usize) -> bool
-//@ req [?fa](*a |-> ?av) &*& [?fb](*b |-> ?bv);
-//@ ens [fa](*a |-> av) &*& [fb](*b |-> bv) &*& result == (av.0 <= bv);
+unsafe fn wrapped_index_le_usize__VeriFast_wrapper(a: &WrappedIndex, b: usize) -> bool
+//@ req [?fa](*a |-> ?av);
+//@ ens [fa](*a |-> av) &*& result == (av.0 <= b);
 //@ on_unwind_ens false;
 //@ assume_correct
 {
-    (*a) <= (*b)
+    (*a) <= b
 }
 
-unsafe fn wrapped_index_lt_usize__VeriFast_wrapper(a: &WrappedIndex, b: &usize) -> bool
-//@ req [?fa](*a |-> ?av) &*& [?fb](*b |-> ?bv);
-//@ ens [fa](*a |-> av) &*& [fb](*b |-> bv) &*& result == (av.0 < bv);
+unsafe fn wrapped_index_lt_usize__VeriFast_wrapper(a: &WrappedIndex, b: usize) -> bool
+//@ req [?fa](*a |-> ?av);
+//@ ens [fa](*a |-> av) &*& result == (av.0 < b);
 //@ on_unwind_ens false;
 //@ assume_correct
 {
-    (*a) < (*b)
+    (*a) < b
 }
 
 fn slice_as_ptr__VeriFast_wrapper<T>(s: &[T]) -> *const T
