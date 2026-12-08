@@ -781,16 +781,30 @@ fix wrapping_add_usize(a: usize, b: usize) -> usize {
 }
 
 lem mul_add_l(a: i32, b: i32, c: i32)
-    req 0 <= b;
+    req true;
     ens (a + b) * c == a * c + b * c;
 {
-    if b > 0 {
-        mul_add_l(a, b - 1, c);
+    if 0 <= b {
+        let n = 0;
+        while n < b
+            inv 0 <= n &*& n <= b &*& (a + n) * c == a * c + n * c;
+            decreases b - n;
+        {
+            n = n + 1;
+        }
+    } else {
+        let n = 0;
+        while n > b
+            inv b <= n &*& n <= 0 &*& (a + n) * c == a * c + n * c;
+            decreases n - b;
+        {
+            n = n - 1;
+        }
     }
 }
 
 lem ptr_add_assoc<T>(p: *T, a: i32, b: i32)
-    req 0 <= b;
+    req true;
     ens (p + a) + b == p + (a + b);
 {
     mul_add_l(a, b, std::mem::size_of::<T>());
