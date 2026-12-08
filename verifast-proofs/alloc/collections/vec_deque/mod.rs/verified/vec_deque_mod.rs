@@ -1835,7 +1835,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
         //@ assert lifetime_token(?flft);
         //@ VecDeque_raw_inv2();
         if cfg!(debug_assertions) { //~allow_dead_code
-            let dst_end = wrapped_index_add_usize__VeriFast_wrapper(dst, len);
+            let dst_end = unsafe { wrapped_index_add_usize__VeriFast_wrapper(dst, len) };
             //@ let k_d1 = begin_lifetime();
             //@ share_VecDeque(k_d1, self);
             //@ let self_ref_d1 = precreate_ref(self);
@@ -1852,7 +1852,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
             }
         }
         if cfg!(debug_assertions) { //~allow_dead_code
-            let src_end = wrapped_index_add_usize__VeriFast_wrapper(src, len);
+            let src_end = unsafe { wrapped_index_add_usize__VeriFast_wrapper(src, len) };
             //@ let k_d2 = begin_lifetime();
             //@ share_VecDeque(k_d2, self);
             //@ let self_ref_d2 = precreate_ref(self);
@@ -2043,7 +2043,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
         //@ assert lifetime_token(?flft);
         //@ VecDeque_raw_inv2();
         if cfg!(debug_assertions) { //~allow_dead_code
-            let dst_end = wrapped_index_add_usize__VeriFast_wrapper(dst, len);
+            let dst_end = unsafe { wrapped_index_add_usize__VeriFast_wrapper(dst, len) };
             //@ let k_d1 = begin_lifetime();
             //@ share_VecDeque(k_d1, self);
             //@ let self_ref_d1 = precreate_ref(self);
@@ -2060,7 +2060,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
             }
         }
         if cfg!(debug_assertions) { //~allow_dead_code
-            let src_end = wrapped_index_add_usize__VeriFast_wrapper(src, len);
+            let src_end = unsafe { wrapped_index_add_usize__VeriFast_wrapper(src, len) };
             //@ let k_d2 = begin_lifetime();
             //@ share_VecDeque(k_d2, self);
             //@ let self_ref_d2 = precreate_ref(self);
@@ -2375,7 +2375,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
                 //@ lifetime_token_trade_back(q_lft, alloc_id.lft);
             }
         } else {
-            let (left, right) = slice_split_at__VeriFast_wrapper(src, head_room);
+            let (left, right) = unsafe { slice_split_at__VeriFast_wrapper(src, head_room) };
             //@ array_split::<T>(src as *T, head_room);
             //@ close ParkedArray::<T>(fsrc, (src as *T) + head_room, src.len() - head_room, drop(head_room, vs));
             let lp = slice_as_ptr__VeriFast_wrapper(left);
@@ -2592,7 +2592,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
         //@ open_points_to(self);
         //@ let h_ref = precreate_ref(&(*self).head);
         //@ init_ref_readonly(h_ref, 1/2);
-        let is_contig = wrapped_index_le_usize__VeriFast_wrapper(
+        let is_contig = unsafe { wrapped_index_le_usize__VeriFast_wrapper(
             &self.head,
             {
                 rhs_val = old_capacity - self.len;
@@ -2600,7 +2600,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
                 //@ init_ref_readonly(rhs_ref, 1/2);
                 &rhs_val
             },
-        );
+        ) };
         //@ end_ref_readonly(h_ref);
         //@ end_ref_readonly(rhs_ref);
         //@ close_points_to(self);
@@ -2725,7 +2725,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
             //@ let h_ref_e = precreate_ref(&(*self).head);
             //@ init_ref_readonly(h_ref_e, 1/2);
             let mut c_e1;
-            let head_lt_cap = wrapped_index_lt_usize__VeriFast_wrapper(
+            let head_lt_cap = unsafe { wrapped_index_lt_usize__VeriFast_wrapper(
                 &self.head,
                 {
                     //@ let self_ref_e1 = precreate_ref(self);
@@ -2739,7 +2739,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
                     //@ init_ref_readonly(c_ref_e, 1/2);
                     &c_e1
                 },
-            );
+            ) };
             //@ end_ref_readonly(h_ref_e);
             //@ end_ref_readonly(c_ref_e);
             //@ close [fhe]VecDeque_frac_borrow_content::<T, A>(self, fin_h, len)();
@@ -3524,7 +3524,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
         //@ open_points_to(self);
         //@ let h_ref = precreate_ref(&(*self).head);
         //@ init_ref_readonly(h_ref, 1/2);
-        let is_contig = wrapped_index_le_usize__VeriFast_wrapper(
+        let is_contig = unsafe { wrapped_index_le_usize__VeriFast_wrapper(
             &self.head,
             {
                 rhs_val = target_cap - self.len;
@@ -3532,7 +3532,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
                 //@ init_ref_readonly(rhs_ref, 1/2);
                 &rhs_val
             },
-        );
+        ) };
         //@ end_ref_readonly(h_ref);
         //@ end_ref_readonly(rhs_ref);
         //@ close_points_to(self);
@@ -6563,7 +6563,7 @@ fn usize_min__VeriFast_wrapper(a: usize, b: usize) -> usize
     cmp::min(a, b)
 }
 
-fn wrapped_index_add_usize__VeriFast_wrapper(a: WrappedIndex, b: usize) -> usize
+unsafe fn wrapped_index_add_usize__VeriFast_wrapper(a: WrappedIndex, b: usize) -> usize
 //@ req 0 <= a.0 &*& a.0 + b <= usize::MAX;
 //@ ens result == a.0 + b;
 //@ on_unwind_ens false;
@@ -6572,7 +6572,7 @@ fn wrapped_index_add_usize__VeriFast_wrapper(a: WrappedIndex, b: usize) -> usize
     a + b
 }
 
-fn wrapped_index_le_usize__VeriFast_wrapper(a: &WrappedIndex, b: &usize) -> bool
+unsafe fn wrapped_index_le_usize__VeriFast_wrapper(a: &WrappedIndex, b: &usize) -> bool
 //@ req [?fa](*a |-> ?av) &*& [?fb](*b |-> ?bv);
 //@ ens [fa](*a |-> av) &*& [fb](*b |-> bv) &*& result == (av.0 <= bv);
 //@ on_unwind_ens false;
@@ -6581,7 +6581,7 @@ fn wrapped_index_le_usize__VeriFast_wrapper(a: &WrappedIndex, b: &usize) -> bool
     (*a) <= (*b)
 }
 
-fn wrapped_index_lt_usize__VeriFast_wrapper(a: &WrappedIndex, b: &usize) -> bool
+unsafe fn wrapped_index_lt_usize__VeriFast_wrapper(a: &WrappedIndex, b: &usize) -> bool
 //@ req [?fa](*a |-> ?av) &*& [?fb](*b |-> ?bv);
 //@ ens [fa](*a |-> av) &*& [fb](*b |-> bv) &*& result == (av.0 < bv);
 //@ on_unwind_ens false;
@@ -6599,7 +6599,7 @@ fn slice_as_ptr__VeriFast_wrapper<T>(s: &[T]) -> *const T
     s.as_ptr()
 }
 
-fn slice_split_at__VeriFast_wrapper<'a, T>(s: &'a [T], mid: usize) -> (&'a [T], &'a [T])
+unsafe fn slice_split_at__VeriFast_wrapper<'a, T>(s: &'a [T], mid: usize) -> (&'a [T], &'a [T])
 //@ req 0 <= mid &*& mid <= s.len();
 //@ ens result.0 as *T == s as *T &*& result.0.len() == mid &*& result.1 as *T == (s as *T) + mid &*& result.1.len() == s.len() - mid;
 //@ on_unwind_ens false;
