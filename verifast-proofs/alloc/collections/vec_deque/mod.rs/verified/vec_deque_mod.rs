@@ -147,7 +147,7 @@ pred VecDeque_raw<T, A>(t: thread_id_t, self: VecDeque<T, A>, alloc_id: alloc_id
     0 <= len &*& len <= cap &*&
     (if cap == 0 { head == 0 } else { 0 <= head &*& head < cap });
 
-pred<T, A> <collections::vec_deque::VecDeque<T, A>>.own(t, self_) =
+pred<T, A> <VecDeque<T, A>>.own(t, self_) =
     VecDeque_raw(t, self_, ?alloc_id, ?ptr, ?cap, ?head, ?len) &*&
     VecDeque_buf::<T>(alloc_id.lft, t, ptr, cap, head, len);
 
@@ -229,12 +229,12 @@ lem array_at_lft_own_mono<T0, T1>(k: lifetime_t, t: thread_id_t, p: *T0, n: usiz
 
 lem VecDeque_own_mono<T0, T1, A0, A1>()
     req type_interp::<T0>() &*& type_interp::<T1>() &*& type_interp::<A0>() &*& type_interp::<A1>() &*&
-        collections::vec_deque::VecDeque_own::<T0, A0>(?t, ?v) &*&
+        vec_deque::VecDeque_own::<T0, A0>(?t, ?v) &*&
         is_subtype_of::<T0, T1>() == true &*& is_subtype_of::<A0, A1>() == true;
     ens type_interp::<T0>() &*& type_interp::<T1>() &*& type_interp::<A0>() &*& type_interp::<A1>() &*&
-        collections::vec_deque::VecDeque_own::<T1, A1>(t, collections::vec_deque::VecDeque::<T1, A1> { head: upcast(v.head), len: upcast(v.len), buf: upcast(v.buf) });
+        vec_deque::VecDeque_own::<T1, A1>(t, vec_deque::VecDeque::<T1, A1> { head: upcast(v.head), len: upcast(v.len), buf: upcast(v.buf) });
 {
-    open <collections::vec_deque::VecDeque<T0, A0>>.own(t, v);
+    open <VecDeque<T0, A0>>.own(t, v);
     open VecDeque_raw::<T0, A0>(t, v, ?alloc_id, ?ptr, ?cap, ?head, ?len);
     open VecDeque_buf::<T0>(alloc_id.lft, t, ptr, cap, head, len);
     raw_vec::RawVec_mono::<T0, T1, A0, A1>(t, v.buf);
@@ -254,10 +254,10 @@ lem VecDeque_own_mono<T0, T1, A0, A1>()
         u8s_at_lft__to_array_at_lft_::<T1>((ptr as *T1) + (head + len - cap), cap - len);
         array_at_lft_own_mono::<T0, T1>(alloc_id.lft, t, ptr + head, cap - head);
     }
-    let v1 = collections::vec_deque::VecDeque::<T1, A1> { head: upcast(v.head), len: upcast(v.len), buf: upcast(v.buf) };
+    let v1 = vec_deque::VecDeque::<T1, A1> { head: upcast(v.head), len: upcast(v.len), buf: upcast(v.buf) };
     close VecDeque_raw::<T1, A1>(t, v1, alloc_id, ptr as *T1, cap, head, len);
     close VecDeque_buf::<T1>(alloc_id.lft, t, ptr as *T1, cap, head, len);
-    close <collections::vec_deque::VecDeque<T1, A1>>.own(t, v1);
+    close <VecDeque<T1, A1>>.own(t, v1);
 }
 
 lem foreach_send<T>(t0: thread_id_t, t1: thread_id_t)
@@ -279,11 +279,11 @@ lem foreach_send<T>(t0: thread_id_t, t1: thread_id_t)
 
 lem VecDeque_send<T, A>(t1: thread_id_t)
     req type_interp::<T>() &*& type_interp::<A>() &*& is_Send(typeid(VecDeque<T, A>)) == true &*&
-        collections::vec_deque::VecDeque_own::<T, A>(?t0, ?v);
+        vec_deque::VecDeque_own::<T, A>(?t0, ?v);
     ens type_interp::<T>() &*& type_interp::<A>() &*&
-        collections::vec_deque::VecDeque_own::<T, A>(t1, v);
+        vec_deque::VecDeque_own::<T, A>(t1, v);
 {
-    open <collections::vec_deque::VecDeque<T, A>>.own(t0, v);
+    open <VecDeque<T, A>>.own(t0, v);
     VecDeque_raw_send(t1);
     assert VecDeque_raw(t1, v, ?alloc_id, ?ptr, ?cap, ?head, ?len);
     open VecDeque_buf::<T>(alloc_id.lft, t0, ptr, cap, head, len);
@@ -294,7 +294,7 @@ lem VecDeque_send<T, A>(t1: thread_id_t)
         foreach_send::<T>(t0, t1);
     }
     close VecDeque_buf::<T>(alloc_id.lft, t1, ptr, cap, head, len);
-    close <collections::vec_deque::VecDeque<T, A>>.own(t1, v);
+    close <VecDeque<T, A>>.own(t1, v);
 }
 
 pred_ctor VecDeque_frac_borrow_content<T, A>(l: *VecDeque<T, A>, head: usize, len: usize)(;) =
@@ -1333,7 +1333,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
     @*/
     /*@
     ens thread_token(t) &*&
-        <collections::vec_deque::VecDeque<T, A>>.own(t, result);
+        <VecDeque<T, A>>.own(t, result);
     @*/
     {
         debug_assert!(initialized.start <= initialized.end);
@@ -1361,7 +1361,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
         @*/
         //@ close VecDeque_raw(t, res, alloc_id, ptr, cap_, initialized.start, initialized.end - initialized.start);
         //@ close VecDeque_buf::<T>(alloc_id.lft, t, ptr, cap_, initialized.start, initialized.end - initialized.start);
-        //@ close <collections::vec_deque::VecDeque<T, A>>.own(t, res);
+        //@ close <VecDeque<T, A>>.own(t, res);
         res
     }
 

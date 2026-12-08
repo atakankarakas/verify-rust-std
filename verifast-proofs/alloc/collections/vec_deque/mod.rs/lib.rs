@@ -254,6 +254,7 @@ pub mod alloc;
 pub mod borrow;
 pub mod boxed;
 pub mod collections;
+pub mod vec_deque;
 pub mod fmt;
 pub mod intrinsics;
 pub mod panicking;
