@@ -29,6 +29,7 @@ use crate::vec::Vec;
 //@ use std::alloc::{alloc_id_t, Allocator, Layout};
 //@ use raw_vec::{RawVec, RawVec_share_};
 //@ use std::option::Option;
+//@ use std::ops::Range;
 
 #[macro_use]
 mod macros;
@@ -122,6 +123,36 @@ pub struct VecDeque<
     buf: RawVec<T, A>,
 }
 
+/*@
+
+// Core ring-buffer memory layout predicate for `VecDeque<T, A>`.
+// Completely parametric in `T` (no monomorphization) and unbounded in `cap`, `head`, `len`.
+pred VecDeque_buf<T>(lft: lifetime_t, t: thread_id_t, ptr: *T, cap: usize, head: usize, len: usize) =
+    0 <= len &*& len <= cap &*&
+    (if cap == 0 { head == 0 } else { 0 <= head &*& head < cap }) &*&
+    if head + len <= cap {
+        array_at_lft_(lft, ptr, head, _) &*&
+        array_at_lft(lft, ptr + head, len, ?vs) &*& foreach(vs, own::<T>(t)) &*&
+        array_at_lft_(lft, ptr + head + len, cap - head - len, _)
+    } else {
+        array_at_lft(lft, ptr, head + len - cap, ?back) &*& foreach(back, own::<T>(t)) &*&
+        array_at_lft_(lft, ptr + (head + len - cap), cap - len, _) &*&
+        array_at_lft(lft, ptr + head, cap - head, ?front) &*& foreach(front, own::<T>(t))
+    };
+
+pred VecDeque_raw<T, A>(t: thread_id_t, self: VecDeque<T, A>, alloc_id: alloc_id_t, ptr: *T, cap: usize, head: usize, len: usize) =
+    RawVec(t, self.buf, alloc_id, ptr, cap) &*&
+    head == self.head.0 &*&
+    len == self.len &*&
+    0 <= len &*& len <= cap &*&
+    (if cap == 0 { head == 0 } else { 0 <= head &*& head < cap });
+
+pred<T, A> <VecDeque<T, A>>.own(t, self_) =
+    VecDeque_raw(t, self_, ?alloc_id, ?ptr, ?cap, ?head, ?len) &*&
+    VecDeque_buf::<T>(alloc_id.lft, t, ptr, cap, head, len);
+
+@*/
+
 #[stable(feature = "rust1", since = "1.0.0")]
 impl<T: Clone, A: Allocator + Clone> Clone for VecDeque<T, A> {
     fn clone(&self) -> Self {
@@ -179,8 +210,16 @@ impl<T> Default for VecDeque<T> {
 impl<T, A: Allocator> VecDeque<T, A> {
     /// Marginally more convenient
     #[inline]
-    fn ptr(&self) -> *mut T {
-        self.buf.ptr()
+    fn ptr(&self) -> *mut T
+    //@ req [?q]lifetime_token(?k) &*& [_]raw_vec::RawVec_share_(k, ?t, &(*self).buf, ?alloc_id, ?ptr, ?capacity) &*& [_]frac_borrow(k, ref_initialized_(&(*self).buf));
+    //@ ens [q]lifetime_token(k) &*& result == ptr;
+    {
+        //@ open_frac_borrow(k, ref_initialized_(&(*self).buf), q/2);
+        //@ open [?f]ref_initialized_::<RawVec<T, A>>(&(*self).buf)();
+        let r = self.buf.ptr();
+        //@ close [f]ref_initialized_::<RawVec<T, A>>(&(*self).buf)();
+        //@ close_frac_borrow(f, ref_initialized_(&(*self).buf));
+        r
     }
 
     /// Appends an element to the buffer.
@@ -214,9 +253,36 @@ impl<T, A: Allocator> VecDeque<T, A> {
 
     /// Moves an element out of the buffer
     #[inline]
-    unsafe fn buffer_read(&mut self, off: WrappedIndex) -> T {
+    unsafe fn buffer_read(&mut self, off: WrappedIndex) -> T
+    /*@
+    req thread_token(?t) &*& [?qf]lifetime_token(?flft) &*& lifetime_inclusion(flft, lft_of_type::<A>()) == true &*&
+        (*self).buf |-> ?buf &*& RawVec(t, buf, ?alloc_id, ?ptr, ?cap) &*&
+        off.0 < cap &*&
+        points_to_at_lft(alloc_id.lft, ptr + off.0, ?v);
+    @*/
+    /*@
+    ens thread_token(t) &*& [qf]lifetime_token(flft) &*&
+        (*self).buf |-> buf &*& RawVec(t, buf, alloc_id, ptr, cap) &*&
+        points_to_at_lft_(alloc_id.lft, ptr + off.0, _) &*&
+        result == v;
+    @*/
+    {
+        //@ raw_vec::RawVec_inv(t, buf);
+        //@ let k = begin_lifetime();
+        //@ raw_vec::share_RawVec(k, &(*self).buf);
+        //@ let buf_ref = precreate_ref(&(*self).buf);
+        //@ raw_vec::init_ref_RawVec_(buf_ref);
+        let p = self.ptr();
+        //@ end_lifetime(k);
+        //@ raw_vec::end_share_RawVec(&(*self).buf);
+        //@ lifetime_inclusion_trans(flft, lft_of_type::<A>(), alloc_id.lft);
+        //@ let q_lft = lifetime_token_trade(flft, qf / 2, alloc_id.lft);
+        //@ open_points_to_at_lft(ptr + off.0, q_lft);
         // SAFETY: Upheld by caller.
-        unsafe { ptr::read(self.ptr().add(off.as_index())) }
+        let r = unsafe { ptr::read(p.add(off.as_index())) };
+        //@ close_points_to_at_lft_(ptr + off.0);
+        //@ lifetime_token_trade_back(q_lft, alloc_id.lft);
+        r
     }
 
     /// Writes an element into the buffer, moving it and returning a pointer to it.
@@ -236,7 +302,20 @@ impl<T, A: Allocator> VecDeque<T, A> {
     /// Returns a slice pointer into the buffer.
     /// `range` must lie inside `0..self.capacity()`.
     #[inline]
-    unsafe fn buffer_range(&self, range: Range<usize>) -> *mut [T] {
+    unsafe fn buffer_range(&self, range: Range<usize>) -> *mut [T]
+    /*@
+    req [?q]lifetime_token(?k) &*&
+        [_]raw_vec::RawVec_share_(k, ?t, &(*self).buf, ?alloc_id, ?ptr, ?cap) &*&
+        [_]frac_borrow(k, ref_initialized_(&(*self).buf)) &*&
+        range.start <= range.end &*& range.end <= cap &*&
+        std::mem::size_of::<T>() * cap <= isize::MAX;
+    @*/
+    /*@
+    ens [q]lifetime_token(k) &*&
+        result == std::ptr::slice_from_raw_parts_mut(ptr + range.start, range.end - range.start);
+    @*/
+    {
+        //@ mul_mono_l(range.start, cap, std::mem::size_of::<T>());
         // SAFETY: Upheld by caller.
         unsafe { self.ptr().add(range.start).cast_slice(range.end - range.start) }
     }
@@ -964,7 +1043,29 @@ impl<T, A: Allocator> VecDeque<T, A> {
         initialized: Range<usize>,
         capacity: usize,
         alloc: A,
-    ) -> Self {
+    ) -> Self
+    /*@
+    req thread_token(?t) &*&
+        Allocator(t, alloc, ?alloc_id) &*&
+        (if capacity * std::mem::size_of::<T>() == 0 {
+            ptr as usize != 0 &*& ptr as usize % std::mem::align_of::<T>() == 0
+        } else {
+            capacity * std::mem::size_of::<T>() <= isize::MAX &*&
+            alloc_block_in(alloc_id, ptr as *u8, Layout::from_size_align(capacity * std::mem::size_of::<T>(), std::mem::align_of::<T>()))
+        }) &*&
+        initialized.start <= initialized.end &*&
+        initialized.end <= capacity &*&
+        (initialized.start == 0 && capacity == 0 || initialized.start < capacity) &*&
+        array_at_lft_(alloc_id.lft, ptr, initialized.start, _) &*&
+        array_at_lft(alloc_id.lft, ptr + initialized.start, initialized.end - initialized.start, ?vs) &*&
+        foreach(vs, own::<T>(t)) &*&
+        array_at_lft_(alloc_id.lft, ptr + initialized.end, capacity - initialized.end, _);
+    @*/
+    /*@
+    ens thread_token(t) &*&
+        <VecDeque<T, A>>.own(t, result);
+    @*/
+    {
         debug_assert!(initialized.start <= initialized.end);
         debug_assert!(initialized.end <= capacity);
         debug_assert!(initialized.start == 0 && capacity == 0 || initialized.start < capacity);
@@ -974,13 +1075,17 @@ impl<T, A: Allocator> VecDeque<T, A> {
         // and that the range contains valid elements.
         // We have `head`, `len` ≤ `cap`, since `start`, `end` ≤ `cap`.
         // Also, `head` < `cap` unless `head` = `cap` = `0`.
-        unsafe {
+        let res = unsafe {
             VecDeque {
                 head: WrappedIndex::from_arbitrary_number(initialized.start),
                 len: initialized.end.unchecked_sub(initialized.start),
                 buf: RawVec::from_raw_parts_in(ptr, capacity, alloc),
             }
-        }
+        };
+        //@ close VecDeque_raw(t, res, alloc_id, ptr, capacity, initialized.start, initialized.end - initialized.start);
+        //@ close VecDeque_buf::<T>(alloc_id.lft, t, ptr, capacity, initialized.start, initialized.end - initialized.start);
+        //@ close <VecDeque<T, A>>.own(t, res);
+        res
     }
 
     /// Provides a reference to the element at the given index.
@@ -3771,7 +3876,10 @@ mod index {
 
     /// Returns the index in the underlying buffer for a given logical element index.
     #[inline]
-    pub(super) fn wrap_index(logical_index: usize, capacity: usize) -> WrappedIndex {
+    pub(super) fn wrap_index(logical_index: usize, capacity: usize) -> WrappedIndex
+    //@ req (logical_index == 0 && capacity == 0) || logical_index < capacity || (logical_index >= capacity && logical_index - capacity < capacity);
+    //@ ens result.0 == (if logical_index >= capacity { logical_index - capacity } else { logical_index });
+    {
         debug_assert!(
             (logical_index == 0 && capacity == 0)
                 || logical_index < capacity
@@ -3798,40 +3906,61 @@ mod index {
         /// The newly constructed index has to be in-bounds for the VecDeque
         /// that uses the index.
         #[inline(always)]
-        pub(super) fn from_arbitrary_number(index: usize) -> Self {
+        pub(super) fn from_arbitrary_number(index: usize) -> Self
+        //@ req true;
+        //@ ens result.0 == index;
+        {
             Self(index)
         }
 
         /// Safety invariant: the newly constructed index must still be in-bounds for the VecDeque
         #[inline(always)]
-        pub(super) unsafe fn add(self, offset: usize) -> Self {
+        pub(super) unsafe fn add(self, offset: usize) -> Self
+        //@ req self.0 + offset <= usize::MAX;
+        //@ ens result.0 == self.0 + offset;
+        {
             Self(self.0 + offset)
         }
 
         /// Safety invariant: the newly constructed index must still be in-bounds for the VecDeque
         #[inline(always)]
-        pub(super) unsafe fn sub(self, offset: usize) -> Self {
+        pub(super) unsafe fn sub(self, offset: usize) -> Self
+        //@ req self.0 >= offset;
+        //@ ens result.0 == self.0 - offset;
+        {
             debug_assert!(self.0 >= offset);
             Self(self.0 - offset)
         }
 
         #[inline(always)]
-        pub(super) const fn zero() -> Self {
+        pub(super) const fn zero() -> Self
+        //@ req true;
+        //@ ens result.0 == 0;
+        {
             Self(0)
         }
 
         #[inline(always)]
-        pub(super) fn abs_diff(self, other: Self) -> usize {
+        pub(super) fn abs_diff(self, other: Self) -> usize
+        //@ req true;
+        //@ ens result == (if self.0 >= other.0 { self.0 - other.0 } else { other.0 - self.0 });
+        {
             self.0.abs_diff(other.0)
         }
 
         #[inline(always)]
-        pub(super) fn as_index(self) -> usize {
+        pub(super) fn as_index(self) -> usize
+        //@ req true;
+        //@ ens result == self.0;
+        {
             self.0
         }
 
         #[inline(always)]
-        pub(super) fn is_zero(self) -> bool {
+        pub(super) fn is_zero(self) -> bool
+        //@ req true;
+        //@ ens result == (self.0 == 0);
+        {
             self.0 == 0
         }
     }

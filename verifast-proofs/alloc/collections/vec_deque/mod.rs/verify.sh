@@ -65,7 +65,9 @@ RUSTC_ARGS="--crate-name alloc --edition 2024 --extern safety=$STAGE/libsafety.$
 verifast -verbose 1 -rustc_args "$RUSTC_ARGS" -skip_specless_fns -ignore_unwind_paths -allow_assume "$STAGE/verified/lib.rs" > "$STAGE/vf.log" 2>&1 || { grep -E "error:|Verifying function|0 errors" "$STAGE/vf.log" | tail -n 60; tail -n 30 "$STAGE/vf.log"; exit 1; }
 grep -E "Verifying function .*vec_deque|0 errors found" "$STAGE/vf.log" || true
 grep -q "^0 errors found" "$STAGE/vf.log"
-grep -qF "Verifying function 'collections::vec_deque::index::WrappedIndex::as_index'" "$STAGE/vf.log"
+for FN in   "collections::vec_deque::index::wrap_index"   "collections::vec_deque::index::WrappedIndex::as_index"   "collections::vec_deque::VecDeque::<T, A>::ptr"   "collections::vec_deque::VecDeque::<T, A>::buffer_read"   "collections::vec_deque::VecDeque::<T, A>::buffer_range"   "collections::vec_deque::VecDeque::<T, A>::from_contiguous_raw_parts_in"; do
+  grep -qF "Verifying function '$FN'" "$STAGE/vf.log" || { echo "MISSING VERIFIED FN: $FN"; exit 1; }
+done
 
 refinement-checker --ignore-directives --rustc-args "$RUSTC_ARGS" "$STAGE/original/lib.rs" "$STAGE/with-directives/lib.rs" > /dev/null
 refinement-checker --rustc-args "$RUSTC_ARGS" "$STAGE/with-directives/lib.rs" "$STAGE/verified/lib.rs" > /dev/null
