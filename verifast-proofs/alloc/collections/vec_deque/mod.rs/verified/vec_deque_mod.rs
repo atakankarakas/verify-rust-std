@@ -896,6 +896,8 @@ lem RingBuf_insert_back_slot<T>(lft: lifetime_t, t: thread_id_t, ptr: *T, cap: u
         }
     } else {
         if head + len < cap {
+            assert idx == head + len;
+            assert (ptr + head) + len == ptr + (head + len);
             assert array_at_lft(lft, ptr + head, len, ?vs);
             array_at_lft_snoc::<T>(lft, ptr + head, len);
             close own::<T>(t)(elem);
