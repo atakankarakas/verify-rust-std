@@ -127,7 +127,7 @@ pub struct VecDeque<
 
 // Core ring-buffer memory layout predicate for `VecDeque<T, A>`.
 // Completely parametric in `T` (no monomorphization) and unbounded in `cap`, `head`, `len`.
-pred VecDeque_buf<T>(lft: lifetime_t, t: thread_id_t, ptr: *T, cap: usize, head: usize, len: usize) =
+pred RingBuf<T>(lft: lifetime_t, t: thread_id_t, ptr: *T, cap: usize, head: usize, len: usize) =
     0 <= len &*& len <= cap &*&
     (if cap == 0 { head == 0 } else { 0 <= head &*& head < cap }) &*&
     if head + len <= cap {
@@ -149,7 +149,7 @@ pred VecDeque_raw<T, A>(t: thread_id_t, self: VecDeque<T, A>, alloc_id: alloc_id
 
 pred<T, A> <VecDeque<T, A>>.own(t, self_) =
     VecDeque_raw(t, self_, ?alloc_id, ?ptr, ?cap, ?head, ?len) &*&
-    VecDeque_buf::<T>(alloc_id.lft, t, ptr, cap, head, len);
+    RingBuf::<T>(alloc_id.lft, t, ptr, cap, head, len);
 
 lem RawVec_offset_valid<T, A>(off: usize)
     req raw_vec::RawVec::<T, A>(?t, ?buf, ?alloc_id, ?ptr, ?cap) &*& 0 <= off &*& off <= cap;
@@ -236,7 +236,7 @@ lem VecDeque_own_mono<T0, T1, A0, A1>()
 {
     open <VecDeque<T0, A0>>.own(t, v);
     open VecDeque_raw::<T0, A0>(t, v, ?alloc_id, ?ptr, ?cap, ?head, ?len);
-    open VecDeque_buf::<T0>(alloc_id.lft, t, ptr, cap, head, len);
+    open RingBuf::<T0>(alloc_id.lft, t, ptr, cap, head, len);
     raw_vec::RawVec_mono::<T0, T1, A0, A1>(t, v.buf);
     // Rust subtyping upcasts primitive/wrapper fields identically (verifast#610).
     assume(upcast::<WrappedIndex, WrappedIndex>(v.head) == v.head);
@@ -256,7 +256,7 @@ lem VecDeque_own_mono<T0, T1, A0, A1>()
     }
     let v1 = vec_deque::VecDeque::<T1, A1> { head: upcast(v.head), len: upcast(v.len), buf: upcast(v.buf) };
     close VecDeque_raw::<T1, A1>(t, v1, alloc_id, ptr as *T1, cap, head, len);
-    close VecDeque_buf::<T1>(alloc_id.lft, t, ptr as *T1, cap, head, len);
+    close RingBuf::<T1>(alloc_id.lft, t, ptr as *T1, cap, head, len);
     close <VecDeque<T1, A1>>.own(t, v1);
 }
 
@@ -286,19 +286,19 @@ lem VecDeque_send<T, A>(t1: thread_id_t)
     open <VecDeque<T, A>>.own(t0, v);
     VecDeque_raw_send(t1);
     assert VecDeque_raw(t1, v, ?alloc_id, ?ptr, ?cap, ?head, ?len);
-    open VecDeque_buf::<T>(alloc_id.lft, t0, ptr, cap, head, len);
+    open RingBuf::<T>(alloc_id.lft, t0, ptr, cap, head, len);
     if head + len <= cap {
         foreach_send::<T>(t0, t1);
     } else {
         foreach_send::<T>(t0, t1);
         foreach_send::<T>(t0, t1);
     }
-    close VecDeque_buf::<T>(alloc_id.lft, t1, ptr, cap, head, len);
+    close RingBuf::<T>(alloc_id.lft, t1, ptr, cap, head, len);
     close <VecDeque<T, A>>.own(t1, v);
 }
 
 pred_ctor VecDeque_frac_borrow_content<T, A>(l: *VecDeque<T, A>, head: usize, len: usize)(;) =
-    (*l).head |-> WrappedIndex(head) &*& (*l).len |-> len &*& struct_VecDeque_padding(l);
+    (*l).head |-> ?h &*& h.0 == head &*& (*l).len |-> len &*& struct_VecDeque_padding(l);
 
 pred VecDeque_share_<T, A>(k: lifetime_t, t: thread_id_t, l: *VecDeque<T, A>, alloc_id: alloc_id_t, ptr: *T, cap: usize, head: usize, len: usize) =
     pointer_within_limits(&(*l).buf) == true &*&
@@ -356,6 +356,7 @@ lem init_ref_VecDeque_<T, A>(l: *VecDeque<T, A>)
     open [?f]sep_(ref_initialized_(&(*l).buf), VecDeque_frac_borrow_content(l0, head, len))();
     open [f]ref_initialized_::<RawVec<T, A>>(&(*l).buf)();
     open [f]VecDeque_frac_borrow_content::<T, A>(l0, head, len)();
+    assert [f](*l0).head |-> ?h;
     init_ref_readonly(&(*l).head, 1/2);
     init_ref_readonly(&(*l).len, 1/2);
     init_ref_padding_VecDeque(l, 1/2);
@@ -372,7 +373,7 @@ lem init_ref_VecDeque_<T, A>(l: *VecDeque<T, A>)
     close sep_(scaledp(f, ref_initialized_(l)), scaledp(f/2, VecDeque_frac_borrow_content(l, head, len)))();
     {
         pred Ctx() =
-            [f/2](*l0).head |-> WrappedIndex(head) &*& ref_readonly_end_token(&(*l).head, &(*l0).head, f/2) &*& [1 - f]ref_initialized(&(*l).head) &*&
+            [f/2](*l0).head |-> h &*& ref_readonly_end_token(&(*l).head, &(*l0).head, f/2) &*& [1 - f]ref_initialized(&(*l).head) &*&
             [f/2](*l0).len |-> len &*& ref_readonly_end_token(&(*l).len, &(*l0).len, f/2) &*& [1 - f]ref_initialized(&(*l).len) &*&
             [f/2]struct_VecDeque_padding(l0) &*& ref_padding_end_token(l, l0, f/2) &*& [1 - f]ref_padding_initialized(l);
         close Ctx();
@@ -1360,7 +1361,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
         }
         @*/
         //@ close VecDeque_raw(t, res, alloc_id, ptr, cap_, initialized.start, initialized.end - initialized.start);
-        //@ close VecDeque_buf::<T>(alloc_id.lft, t, ptr, cap_, initialized.start, initialized.end - initialized.start);
+        //@ close RingBuf::<T>(alloc_id.lft, t, ptr, cap_, initialized.start, initialized.end - initialized.start);
         //@ close <VecDeque<T, A>>.own(t, res);
         res
     }
