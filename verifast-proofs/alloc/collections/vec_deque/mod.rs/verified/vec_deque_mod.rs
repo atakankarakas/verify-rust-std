@@ -1207,7 +1207,7 @@ lem ZST_array_at_lft__unique<T>(k: lifetime_t, p: *T, n: usize)
 
 pred ParkedArray<T>(f: real, p: *T, n: usize, vs: list<T>) = [f]p[..n] |-> vs;
 pred ParkedArrayAtLft<T>(k: lifetime_t, p: *T, n: usize, vs: list<T>) = array_at_lft::<T>(k, p, n, vs);
-pred ParkedArrayAtLft_<T>(k: lifetime_t, p: *T, n: usize) = array_at_lft_::<T>(k, p, n, _);
+pred ParkedArrayAtLft_<T>(k: lifetime_t, p: *T, n: usize;) = array_at_lft_::<T>(k, p, n, _);
 
 lem array_at_lft_join_exact<T>(k: lifetime_t, p: *T, n1: usize, vs1: list<T>, n2: usize, vs2: list<T>)
     req array_at_lft::<T>(k, p, n1, vs1) &*& array_at_lft::<T>(k, p + n1, n2, vs2);
