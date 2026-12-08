@@ -147,7 +147,7 @@ pred VecDeque_raw<T, A>(t: thread_id_t, self: VecDeque<T, A>, alloc_id: alloc_id
     0 <= len &*& len <= cap &*&
     (if cap == 0 { head == 0 } else { 0 <= head &*& head < cap });
 
-pred<T, A> <VecDeque<T, A>>.own(t, self_) =
+pred<T, A> <collections::vec_deque::VecDeque<T, A>>.own(t, self_) =
     VecDeque_raw(t, self_, ?alloc_id, ?ptr, ?cap, ?head, ?len) &*&
     VecDeque_buf::<T>(alloc_id.lft, t, ptr, cap, head, len);
 
@@ -1063,7 +1063,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
     @*/
     /*@
     ens thread_token(t) &*&
-        <VecDeque<T, A>>.own(t, result);
+        <collections::vec_deque::VecDeque<T, A>>.own(t, result);
     @*/
     {
         debug_assert!(initialized.start <= initialized.end);
@@ -1084,7 +1084,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
         };
         //@ close VecDeque_raw(t, res, alloc_id, ptr, capacity, initialized.start, initialized.end - initialized.start);
         //@ close VecDeque_buf::<T>(alloc_id.lft, t, ptr, capacity, initialized.start, initialized.end - initialized.start);
-        //@ close <VecDeque<T, A>>.own(t, res);
+        //@ close <collections::vec_deque::VecDeque<T, A>>.own(t, res);
         res
     }
 
