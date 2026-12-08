@@ -780,7 +780,7 @@ fix wrapping_add_usize(a: usize, b: usize) -> usize {
     if a + b <= usize::MAX { a + b } else { a + b - usize::MAX - 1 }
 }
 
-lem mul_add_l(a: int, b: int, c: int)
+lem mul_add_l(a: i32, b: i32, c: i32)
     req 0 <= b;
     ens (a + b) * c == a * c + b * c;
 {
@@ -789,7 +789,7 @@ lem mul_add_l(a: int, b: int, c: int)
     }
 }
 
-lem ptr_add_assoc<T>(p: *T, a: int, b: int)
+lem ptr_add_assoc<T>(p: *T, a: i32, b: i32)
     req 0 <= b;
     ens (p + a) + b == p + (a + b);
 {
