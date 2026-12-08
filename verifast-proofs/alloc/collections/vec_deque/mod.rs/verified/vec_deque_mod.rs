@@ -6134,7 +6134,6 @@ mod index {
             self.0 == 0
         }
 
-        #[inline(always)]
         pub(super) unsafe fn le_usize__VeriFast_wrapper(&self, rhs: usize) -> bool
         //@ req [?f](*self |-> ?v);
         //@ ens [f](*self |-> v) &*& result == (v.0 <= rhs);
@@ -6144,7 +6143,6 @@ mod index {
             core::cmp::PartialOrd::le(self, &rhs)
         }
 
-        #[inline(always)]
         pub(super) unsafe fn lt_usize__VeriFast_wrapper(&self, rhs: usize) -> bool
         //@ req [?f](*self |-> ?v);
         //@ ens [f](*self |-> v) &*& result == (v.0 < rhs);
