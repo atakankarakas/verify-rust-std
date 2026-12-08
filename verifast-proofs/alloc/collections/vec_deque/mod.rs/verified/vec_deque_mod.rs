@@ -1354,22 +1354,22 @@ impl<T, A: Allocator> VecDeque<T, A> {
     unsafe fn buffer_write(&mut self, off: WrappedIndex, value: T) -> &mut T
     /*@
     req thread_token(?t) &*&
-        *self |-> ?self0 &*& VecDeque_raw(t, self0, ?alloc_id, ?ptr, ?cap, ?head, ?len) &*&
+        *self |-> ?self0 &*& VecDeque_raw(t, self0, ?alloc_id, ?buf_ptr, ?cap, ?head, ?len) &*&
         0 <= off.0 &*& off.0 < cap &*&
-        points_to_at_lft_(alloc_id.lft, ptr + off.0, _);
+        points_to_at_lft_(alloc_id.lft, buf_ptr + off.0, _);
     @*/
     /*@
     ens thread_token(t) &*&
-        *self |-> ?self1 &*& VecDeque_raw(t, self1, alloc_id, ptr, cap, head, len) &*&
-        points_to_at_lft(alloc_id.lft, ptr + off.0, value) &*&
-        result == ptr + off.0;
+        *self |-> ?self1 &*& VecDeque_raw(t, self1, alloc_id, buf_ptr, cap, head, len) &*&
+        points_to_at_lft(alloc_id.lft, buf_ptr + off.0, value) &*&
+        result == buf_ptr + off.0;
     @*/
     {
         //@ assert lifetime_token(?flft);
         //@ VecDeque_raw_inv2();
-        //@ open VecDeque_raw(t, self0, alloc_id, ptr, cap, head, len);
+        //@ open VecDeque_raw(t, self0, alloc_id, buf_ptr, cap, head, len);
         //@ RawVec_offset_valid::<T, A>(off.0);
-        //@ close VecDeque_raw(t, self0, alloc_id, ptr, cap, head, len);
+        //@ close VecDeque_raw(t, self0, alloc_id, buf_ptr, cap, head, len);
         //@ let k = begin_lifetime();
         //@ share_VecDeque(k, self);
         //@ let self_ref = precreate_ref(self);
@@ -1383,8 +1383,8 @@ impl<T, A: Allocator> VecDeque<T, A> {
         //@ end_share_VecDeque(self);
         //@ lifetime_inclusion_trans(flft, lft_of_type::<A>(), alloc_id.lft);
         //@ let q_lft = lifetime_token_trade(flft, 1/2, alloc_id.lft);
-        //@ open_points_to_at_lft_(ptr + off.0, q_lft);
-        //@ points_to__limits(ptr + off.0);
+        //@ open_points_to_at_lft_(buf_ptr + off.0, q_lft);
+        //@ points_to__limits(buf_ptr + off.0);
         // SAFETY: Upheld by caller.
         unsafe {
             let ptr = p.add(off.as_index());
