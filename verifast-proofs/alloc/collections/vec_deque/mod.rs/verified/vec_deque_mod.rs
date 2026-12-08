@@ -1209,6 +1209,21 @@ pred ParkedArray<T>(f: real, p: *T, n: usize, vs: list<T>) = [f]p[..n] |-> vs;
 pred ParkedArrayAtLft<T>(k: lifetime_t, p: *T, n: usize, vs: list<T>) = array_at_lft::<T>(k, p, n, vs);
 pred ParkedArrayAtLft_<T>(k: lifetime_t, p: *T, n: usize) = array_at_lft_::<T>(k, p, n, _);
 
+lem array_at_lft_join_exact<T>(k: lifetime_t, p: *T, n1: usize, vs1: list<T>, n2: usize, vs2: list<T>)
+    req array_at_lft::<T>(k, p, n1, vs1) &*& array_at_lft::<T>(k, p + n1, n2, vs2);
+    ens array_at_lft::<T>(k, p, n1 + n2, append(vs1, vs2));
+{
+    if n1 == 0 {
+        open array_at_lft::<T>(k, p, 0, vs1);
+    } else {
+        open array_at_lft::<T>(k, p, n1, vs1);
+        assert vs1 == cons(?v, ?vs1t);
+        ptr_add_assoc::<T>(p, 1, n1 - 1);
+        array_at_lft_join_exact::<T>(k, p + 1, n1 - 1, vs1t, n2, vs2);
+        close array_at_lft::<T>(k, p, n1 + n2, cons(v, append(vs1t, vs2)));
+    }
+}
+
 pred CopySrcDst_<T>(k: lifetime_t, ptr: *T, src: usize, dst: usize, len: usize; vs: list<option<T>>) =
     if src == dst {
         array_at_lft_::<T>(k, ptr + src, len, vs)
@@ -2612,7 +2627,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
                 //@ assert array_at_lft::<T>(alloc_id.lft, buf_ptr + old_capacity, tail_len, ?back);
                 //@ open ParkedArrayAtLft::<T>(alloc_id.lft, buf_ptr + head, head_len, front);
                 //@ ptr_add_assoc::<T>(buf_ptr, head, head_len);
-                //@ array_at_lft_join::<T>(buf_ptr + head);
+                //@ array_at_lft_join_exact::<T>(alloc_id.lft, buf_ptr + head, head_len, front, tail_len, back);
                 //@ foreach_append(front, back);
                 //@ open ParkedArrayAtLft_::<T>(alloc_id.lft, buf_ptr + old_capacity + tail_len, new_cap - old_capacity - tail_len);
                 //@ close RingBuf::<T>(alloc_id.lft, t, buf_ptr, new_cap, head, len);
@@ -2620,6 +2635,8 @@ impl<T, A: Allocator> VecDeque<T, A> {
                 // C
                 let new_head = WrappedIndex::from_arbitrary_number(new_capacity - head_len);
                 //@ open RingBuf::<T>(alloc_id.lft, t, buf_ptr, old_capacity, head, len);
+                //@ assert array_at_lft::<T>(alloc_id.lft, buf_ptr, tail_len, ?back);
+                //@ close ParkedArrayAtLft::<T>(alloc_id.lft, buf_ptr, tail_len, back);
                 //@ assert array_at_lft::<T>(alloc_id.lft, buf_ptr + head, head_len, ?front);
                 //@ close ParkedArrayAtLft_::<T>(alloc_id.lft, buf_ptr + tail_len, old_capacity - len);
                 //@ ptr_add_assoc::<T>(buf_ptr, head, head_len);
@@ -2664,6 +2681,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
                         ptr_add_assoc::<T>(buf_ptr, tail_len, old_capacity - len);
                         array_at_lft__join::<T>(buf_ptr + tail_len);
                     }
+                    open ParkedArrayAtLft::<T>(alloc_id.lft, buf_ptr, tail_len, back);
                 }
                 @*/
                 //@ assert *self |-> ?self_c1;
@@ -3552,7 +3570,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
             //@ assert array_at_lft::<T>(alloc_id.lft, buf_ptr + target_cap, tail_len, ?back);
             //@ open ParkedArrayAtLft::<T>(alloc_id.lft, buf_ptr + head, head_len, front);
             //@ ptr_add_assoc::<T>(buf_ptr, head, head_len);
-            //@ array_at_lft_join::<T>(buf_ptr + head);
+            //@ array_at_lft_join_exact::<T>(alloc_id.lft, buf_ptr + head, head_len, front, tail_len, back);
             //@ foreach_append(front, back);
             //@ open ParkedArrayAtLft_::<T>(alloc_id.lft, buf_ptr + target_cap + tail_len, cap - target_cap - tail_len);
             //@ close RingBuf::<T>(alloc_id.lft, t, buf_ptr, cap, head, len);
@@ -3560,6 +3578,8 @@ impl<T, A: Allocator> VecDeque<T, A> {
             // Either there's not enough spare capacity to make the deque contiguous, or the head is shorter than the tail
             // (and therefore hopefully cheaper to copy).
             //@ open RingBuf::<T>(alloc_id.lft, t, buf_ptr, target_cap, head, len);
+            //@ assert array_at_lft::<T>(alloc_id.lft, buf_ptr, tail_len, ?back);
+            //@ close ParkedArrayAtLft::<T>(alloc_id.lft, buf_ptr, tail_len, back);
             //@ assert array_at_lft::<T>(alloc_id.lft, buf_ptr + head, head_len, ?front);
             //@ close ParkedArrayAtLft_::<T>(alloc_id.lft, buf_ptr + tail_len, target_cap - len);
             //@ ptr_add_assoc::<T>(buf_ptr, head, head_len);
@@ -3602,6 +3622,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
                         ptr_add_assoc::<T>(buf_ptr, tail_len, target_cap - len);
                         array_at_lft__join::<T>(buf_ptr + tail_len);
                     }
+                    open ParkedArrayAtLft::<T>(alloc_id.lft, buf_ptr, tail_len, back);
                 }
                 @*/
                 //@ assert *self |-> ?self_c1;
