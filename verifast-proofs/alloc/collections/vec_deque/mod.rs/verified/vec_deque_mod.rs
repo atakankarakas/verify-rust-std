@@ -1720,7 +1720,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
                 buf: RawVec::from_raw_parts_in(ptr, capacity, alloc),
             }
         };
-        //@ assert raw_vec::RawVec(t, res.buf, alloc_id, ptr, ?cap_);
+        //@ assert raw_vec::RawVec(t, _, alloc_id, ptr, ?cap_);
         /*@
         if std::mem::size_of::<T>() == 0 {
             array_at_lft__to_u8s_at_lft_::<T>(ptr + initialized.end, capacity - initialized.end);
