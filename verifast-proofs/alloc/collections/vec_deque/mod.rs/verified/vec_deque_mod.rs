@@ -3565,6 +3565,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
         //@ close_frac_borrow(fas, ref_initialized_(self_ref_as));
         //@ end_lifetime(k_as);
         //@ end_share_VecDeque(self);
+        //@ VecDeque_raw_inv2();
         if tail_len <= usize_min__VeriFast_wrapper(head_len, cap_now - target_cap) {
             // There's enough spare capacity to copy the tail to the back (because `tail_len < self.capacity() - target_cap`),
             // and copying the tail should be cheaper than copying the head (because `tail_len <= head_len`).
