@@ -864,7 +864,6 @@ lem RingBuf_insert_back_slot<T>(lft: lifetime_t, t: thread_id_t, ptr: *T, cap: u
     if std::mem::size_of::<T>() == 0 {
         open RingBuf::<T>(lft, t, ptr, cap, head, len);
         if head + len < cap {
-            points_to_at_lft_limits(ptr + idx);
             array_at_lft_snoc::<T>(lft, ptr + head, len);
             assert foreach(?vs, own::<T>(t));
             close own::<T>(t)(elem);
@@ -885,7 +884,6 @@ lem RingBuf_insert_back_slot<T>(lft: lifetime_t, t: thread_id_t, ptr: *T, cap: u
             open array_at_lft_::<T>(lft, ptr + cap, 0, _);
             close RingBuf::<T>(lft, t, ptr, cap, head, len + 1);
         } else {
-            points_to_at_lft_limits(ptr + idx);
             array_at_lft_snoc::<T>(lft, ptr, head + len - cap);
             assert foreach(?back, own::<T>(t));
             close own::<T>(t)(elem);
@@ -897,7 +895,6 @@ lem RingBuf_insert_back_slot<T>(lft: lifetime_t, t: thread_id_t, ptr: *T, cap: u
             close RingBuf::<T>(lft, t, ptr, cap, head, len + 1);
         }
     } else {
-        points_to_at_lft_limits(ptr + idx);
         if head + len < cap {
             array_at_lft_snoc::<T>(lft, ptr + head, len);
             assert foreach(?vs, own::<T>(t));
