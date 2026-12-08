@@ -2437,14 +2437,18 @@ impl<T, A: Allocator> VecDeque<T, A> {
     @*/
     {
         //@ open VecDeque_share_(k, t, self, alloc_id, ptr, cap, head, len);
-        //@ let buf_ref = precreate_ref(&(*self).buf);
-        //@ raw_vec::init_ref_RawVec_(buf_ref);
-        //@ open_frac_borrow(k, ref_initialized_(buf_ref), q/2);
-        //@ open [?f]ref_initialized_::<RawVec<T, A>>(buf_ref)();
-        let r = if T::IS_ZST { usize::MAX } else { self.buf.capacity() };
-        //@ close [f]ref_initialized_::<RawVec<T, A>>(buf_ref)();
-        //@ close_frac_borrow(f, ref_initialized_(buf_ref));
-        r
+        if T::IS_ZST {
+            usize::MAX
+        } else {
+            //@ let buf_ref = precreate_ref(&(*self).buf);
+            //@ raw_vec::init_ref_RawVec_(buf_ref);
+            //@ open_frac_borrow(k, ref_initialized_(buf_ref), q/2);
+            //@ open [?f]ref_initialized_::<RawVec<T, A>>(buf_ref)();
+            let r = self.buf.capacity();
+            //@ close [f]ref_initialized_::<RawVec<T, A>>(buf_ref)();
+            //@ close_frac_borrow(f, ref_initialized_(buf_ref));
+            r
+        }
     }
 
     /// Reserves the minimum capacity for at least `additional` more elements to be inserted in the
