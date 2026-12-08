@@ -87,8 +87,8 @@ for FN in \
   grep -qF "Verifying function '$FN'" "$STAGE/vf.log" || { echo "MISSING VERIFIED FN: $FN"; exit 1; }
 done
 
-refinement-checker --ignore-directives --rustc-args "$RUSTC_ARGS" "$STAGE/original/lib.rs" "$STAGE/with-directives/lib.rs" > /dev/null
-refinement-checker --rustc-args "$RUSTC_ARGS" "$STAGE/with-directives/lib.rs" "$STAGE/verified/lib.rs" > /dev/null
+refinement-checker --ignore-directives --rustc-args "$RUSTC_ARGS" "$STAGE/original/lib.rs" "$STAGE/with-directives/lib.rs" > "$STAGE/rc1.log" 2>&1 || { tail -n 60 "$STAGE/rc1.log"; exit 1; }
+refinement-checker --rustc-args "$RUSTC_ARGS" "$STAGE/with-directives/lib.rs" "$STAGE/verified/lib.rs" > "$STAGE/rc2.log" 2>&1 || { tail -n 60 "$STAGE/rc2.log"; exit 1; }
 
 if ! diff original/vec_deque_mod.rs "$ALLOC_SRC/collections/vec_deque/mod.rs"; then
   echo "::error title=VeriFast proof out of date::original/vec_deque_mod.rs differs from library/alloc/src/collections/vec_deque/mod.rs"
