@@ -1033,7 +1033,7 @@ lem ZST_RingBuf_rehead<T>(lft: lifetime_t, t: thread_id_t, ptr: *T, cap: usize, 
         assert array_at_lft(lft, ptr, old_head + len - cap, ?back);
         assert array_at_lft(lft, ptr + old_head, cap - old_head, ?front);
         array_at_lft_join(ptr);
-        foreach_append(back, front);
+        foreach_append(front, back);
     }
     assert array_at_lft(lft, ptr, len, ?all_vs);
     assert foreach(all_vs, own::<T>(t));
