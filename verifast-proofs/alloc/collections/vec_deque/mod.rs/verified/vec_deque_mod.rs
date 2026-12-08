@@ -1548,8 +1548,8 @@ lem ParkedRingArc__join<T>(k: lifetime_t, ptr: *T, cap: usize, start: usize, n1:
 lem RingBuf_to_arcs<T>(lft: lifetime_t, t: thread_id_t, ptr: *T, cap: usize, head: usize, len: usize)
     req std::mem::size_of::<T>() != 0 &*& 0 < len &*& len <= cap &*&
         RingBuf::<T>(lft, t, ptr, cap, head, len);
-    ens RingArc_::<T>(lft, ptr, cap, head, len, map(some, ?elems)) &*&
-        foreach(elems, own::<T>(t)) &*& length(elems) == len &*&
+    ens foreach(?elems, own::<T>(t)) &*& length(elems) == len &*&
+        RingArc_::<T>(lft, ptr, cap, head, len, map(some, elems)) &*&
         ParkedRingArc_::<T>(lft, ptr, cap, wrap_idx_fix(head + len, cap), cap - len);
 {
     open RingBuf::<T>(lft, t, ptr, cap, head, len);
@@ -6293,7 +6293,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
                 close WrapCopySrcDstOpt_::<T>(alloc_id.lft, buf_ptr, cap, head, dst_idx, 0, []);
             } else {
                 RingBuf_to_arcs::<T>(alloc_id.lft, t, buf_ptr, cap, head, len);
-                assert RingArc_::<T>(alloc_id.lft, buf_ptr, cap, head, len, map(some, ?es));
+                assert foreach(?es, own::<T>(t));
                 elems_all = es;
                 RingArc__split::<T>(alloc_id.lft, buf_ptr, cap, head, len, mid);
                 my_map_take_drop(some, mid, es);
@@ -6468,7 +6468,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
                 close WrapCopySrcDstOpt_::<T>(alloc_id.lft, buf_ptr, cap, src_idx, new_h.0, 0, []);
             } else {
                 RingBuf_to_arcs::<T>(alloc_id.lft, t, buf_ptr, cap, head, len);
-                assert RingArc_::<T>(alloc_id.lft, buf_ptr, cap, head, len, map(some, ?es));
+                assert foreach(?es, own::<T>(t));
                 elems_all = es;
                 RingArc__split::<T>(alloc_id.lft, buf_ptr, cap, head, len, len - k);
                 my_map_take_drop(some, len - k, es);
