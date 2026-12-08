@@ -922,6 +922,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
     unsafe fn buffer_range(&self, range: Range<usize>) -> *mut [T]
     /*@
     req [_]VecDeque_share_(?k, ?t, self, ?alloc_id, ?ptr, ?cap, ?head, ?len) &*& [?q]lifetime_token(k) &*&
+        [_]frac_borrow(k, ref_initialized_(self)) &*&
         0 <= range.start &*& range.start <= range.end &*& range.end <= cap &*&
         range.start * std::mem::size_of::<T>() <= isize::MAX &*&
         pointer_within_limits(ptr + range.start) == true;
