@@ -177,12 +177,14 @@ lem VecDeque_raw_inv2<T, A>()
     ens VecDeque_raw::<T, A>(t, self_, alloc_id, ptr, cap, head, len) &*&
         self_.head.0 == head &*& self_.len == len &*&
         lifetime_inclusion(lft_of_type::<A>(), alloc_id.lft) == true &*&
-        ptr != 0 &*& ptr as usize % std::mem::align_of::<T>() == 0 &*&
+        ptr != 0 &*& 0 <= ptr as usize &*& pointer_within_limits(ptr) == true &*&
+        ptr as usize % std::mem::align_of::<T>() == 0 &*&
         0 <= len &*& len <= cap &*& cap <= usize::MAX &*&
         (if cap == 0 { head == 0 } else { 0 <= head &*& head < cap }) &*&
         if std::mem::size_of::<T>() == 0 { cap == usize::MAX } else { cap <= isize::MAX &*& cap * std::mem::size_of::<T>() <= isize::MAX };
 {
     open VecDeque_raw(t, self_, alloc_id, ptr, cap, head, len);
+    RawVec_offset_valid::<T, A>(0);
     RawVec_offset_valid::<T, A>(cap);
     close VecDeque_raw(t, self_, alloc_id, ptr, cap, head, len);
 }
@@ -1167,13 +1169,14 @@ lem mul_assoc(a: i32, b: i32, c: i32)
 }
 
 lem ptr_add_aligned<T>(p: *T, off: i32)
-    req p as usize % std::mem::align_of::<T>() == 0 &*& 0 <= off &*& 0 <= (p + off) as usize;
+    req p as usize % std::mem::align_of::<T>() == 0 &*& 0 <= p as usize &*& 0 <= off;
     ens (p + off) as usize % std::mem::align_of::<T>() == 0;
 {
     size_align::<T>();
     std::alloc::Layout_inv(Layout::new::<T>());
     let al = std::mem::align_of::<T>();
     let sz = std::mem::size_of::<T>();
+    mul_mono_l(0, off, sz);
     div_rem_nonneg(p as usize, al);
     div_rem_nonneg(sz, al);
     let q_p = (p as usize) / al;
