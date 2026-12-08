@@ -4112,8 +4112,8 @@ impl<T, A: Allocator> VecDeque<T, A> {
         IterExhausted(t, k);
     @*/
     {
-        //@ assert array_at_lft_::<T>(alloc_id.lft, buf_ptr + ?dst0, max_len, _);
-        //@ close exists(pair(t, pair(self, pair(dst0, written))));
+        //@ assert array_at_lft_::<T>(alloc_id.lft, ?dst_ptr, max_len, _);
+        //@ close exists(pair(t, pair(self, pair(dst_ptr, written))));
         // ignore-tidy-undocumented-unsafe
         unsafe {
             iter_enumerate_for_each_write_iter__VeriFast_wrapper::<T, A, _, _>(
@@ -4190,8 +4190,8 @@ impl<T, A: Allocator> VecDeque<T, A> {
                 //@ write_iter_nowrap_prep::<T>(std::mem::size_of::<T>() == 0, alloc_id.lft, t, buf_ptr, cap, head, len0, dst.0, len);
                 // ignore-tidy-undocumented-unsafe
                 unsafe { guard.deque.write_iter(dst, iter, &mut guard.written) };
-                //@ end_ref_mut_::<usize>();
-                //@ open IterExhausted(t, ?k_nw);
+                //@ assert IterExhausted(t, ?k_nw);
+                //@ leak IterExhausted(t, k_nw);
                 //@ write_iter_nowrap_finish::<T>(std::mem::size_of::<T>() == 0, alloc_id.lft, t, buf_ptr, cap, head, len0, dst.0, len, k_nw);
             } else {
                 //@ write_iter_wrap_prep::<T>(std::mem::size_of::<T>() == 0, alloc_id.lft, t, buf_ptr, cap, head, len0, dst.0, len);
@@ -4199,14 +4199,9 @@ impl<T, A: Allocator> VecDeque<T, A> {
                 unsafe {
                     guard.deque.write_iter(
                         dst,
-                        {
-                            let taken = by_ref_take__VeriFast_wrapper(&mut iter, head_room);
-                            //@ end_ref_mut_();
-                            taken
-                        },
+                        by_ref_take__VeriFast_wrapper(&mut iter, head_room),
                         &mut guard.written,
                     );
-                    //@ end_ref_mut_::<usize>();
                     //@ assert IterExhausted(t, ?k1);
                     //@ write_iter_wrap_mid::<T>(std::mem::size_of::<T>() == 0, alloc_id.lft, t, buf_ptr, cap, head, len0, dst.0, len, k1);
                     guard.deque.write_iter(
@@ -4214,8 +4209,8 @@ impl<T, A: Allocator> VecDeque<T, A> {
                         iter_unlock__VeriFast_wrapper(iter),
                         &mut guard.written,
                     );
-                    //@ end_ref_mut_::<usize>();
-                    //@ open IterExhausted(t, ?k2);
+                    //@ assert IterExhausted(t, ?k2);
+                    //@ leak IterExhausted(t, k2);
                     //@ write_iter_wrap_finish::<T>(std::mem::size_of::<T>() == 0, alloc_id.lft, t, buf_ptr, cap, head, len0, dst.0, len, k1, k2);
                 };
             }
@@ -8520,15 +8515,14 @@ unsafe fn iter_enumerate_for_each_write_iter__VeriFast_wrapper<
     f: F,
 )
 /*@
-req exists::<pair<thread_id_t, pair<*VecDeque<T, A>, pair<usize, *usize>>>>(?args) &*&
+req exists::<pair<thread_id_t, pair<*VecDeque<T, A>, pair<*T, *usize>>>>(?args) &*&
     thread_token(fst(args)) &*&
     *fst(snd(args)) |-> ?d0 &*&
     VecDeque_raw(fst(args), d0, ?alloc_id, ?buf_ptr, ?cap, ?head, ?len0) &*&
     *snd(snd(snd(args))) |-> ?w0 &*&
     IterBound(fst(args), iter, ?max_len) &*&
-    0 <= fst(snd(snd(args))) &*& fst(snd(snd(args))) + max_len <= cap &*&
     w0 + max_len <= usize::MAX &*&
-    array_at_lft_::<T>(alloc_id.lft, buf_ptr + fst(snd(snd(args))), max_len, _);
+    array_at_lft_::<T>(alloc_id.lft, fst(snd(snd(args))), max_len, _);
 @*/
 /*@
 ens thread_token(fst(args)) &*&
@@ -8536,9 +8530,9 @@ ens thread_token(fst(args)) &*&
     VecDeque_raw(fst(args), d1, alloc_id, buf_ptr, cap, head, len0) &*&
     *snd(snd(snd(args))) |-> w0 + ?k &*&
     0 <= k &*& k <= max_len &*&
-    array_at_lft::<T>(alloc_id.lft, buf_ptr + fst(snd(snd(args))), k, ?elems) &*&
+    array_at_lft::<T>(alloc_id.lft, fst(snd(snd(args))), k, ?elems) &*&
     foreach(elems, own::<T>(fst(args))) &*&
-    array_at_lft_::<T>(alloc_id.lft, buf_ptr + fst(snd(snd(args))) + k, max_len - k, _) &*&
+    array_at_lft_::<T>(alloc_id.lft, fst(snd(snd(args))) + k, max_len - k, _) &*&
     IterExhausted(fst(args), k);
 @*/
 //@ on_unwind_ens false;
