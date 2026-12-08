@@ -1853,6 +1853,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
             //@ open CopySrcDst_::<T>(alloc_id.lft, buf_ptr, src.0, dst.0, len, vs);
             /*@
             if src.0 < dst.0 && dst.0 < src.0 + len {
+                std::alloc::Layout_inv(Layout::new::<T>());
                 let d0 = dst.0 - src.0;
                 ptr_add_assoc::<T>(buf_ptr, src.0, d0);
                 ptr_add_assoc::<T>(buf_ptr, src.0, len);
