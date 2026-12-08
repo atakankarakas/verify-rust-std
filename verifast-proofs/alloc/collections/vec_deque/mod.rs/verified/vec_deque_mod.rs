@@ -175,6 +175,7 @@ lem RawVec_offset_valid<T, A>(off: usize)
 lem VecDeque_raw_inv2<T, A>()
     req VecDeque_raw::<T, A>(?t, ?self_, ?alloc_id, ?ptr, ?cap, ?head, ?len);
     ens VecDeque_raw::<T, A>(t, self_, alloc_id, ptr, cap, head, len) &*&
+        self_.head.0 == head &*& self_.len == len &*&
         lifetime_inclusion(lft_of_type::<A>(), alloc_id.lft) == true &*&
         ptr != 0 &*& ptr as usize % std::mem::align_of::<T>() == 0 &*&
         0 <= len &*& len <= cap &*& cap <= usize::MAX &*&
@@ -1235,12 +1236,12 @@ impl<T, A: Allocator> VecDeque<T, A> {
         // in the logical array after the last element.
         unsafe { self.buffer_write(idx, element) };
         //@ assert *self |-> ?self_bw;
+        //@ open VecDeque_raw(t, self_bw, alloc_id, ptr, cap, head, len);
         //@ open_points_to(self);
         // This can't overflow because `deque.len() < deque.capacity() <= usize::MAX`.
         self.len += 1;
         //@ close_points_to(self);
         //@ assert *self |-> ?self1;
-        //@ open VecDeque_raw(t, self_bw, alloc_id, ptr, cap, head, len);
         //@ close VecDeque_raw(t, self1, alloc_id, ptr, cap, head, len + 1);
         //@ RingBuf_insert_back_slot::<T>(alloc_id.lft, t, ptr, cap, head, len, idx.0, element);
     }
@@ -1281,23 +1282,23 @@ impl<T, A: Allocator> VecDeque<T, A> {
         //@ end_lifetime(k);
         //@ end_share_VecDeque(self);
         //@ assert *self |-> ?self_h0;
+        //@ open VecDeque_raw(t, self_h0, alloc_id, ptr, cap, head, len);
         //@ open_points_to(self);
         self.head = new_head;
         //@ close_points_to(self);
         //@ assert *self |-> ?self_h1;
-        //@ open VecDeque_raw(t, self_h0, alloc_id, ptr, cap, head, len);
         //@ close VecDeque_raw(t, self_h1, alloc_id, ptr, cap, new_head.0, len);
         //@ RingBuf_extract_front_slot::<T>(alloc_id.lft, t, ptr, cap, head, new_head.0, len);
         // SAFETY: Because of the precondition, it's guaranteed that there is space
         // in the logical array before the first element (where self.head is now).
         unsafe { self.buffer_write(new_head, element) };
         //@ assert *self |-> ?self_bw;
+        //@ open VecDeque_raw(t, self_bw, alloc_id, ptr, cap, new_head.0, len);
         //@ open_points_to(self);
         // This can't overflow because `deque.len() < deque.capacity() <= usize::MAX`.
         self.len += 1;
         //@ close_points_to(self);
         //@ assert *self |-> ?self1;
-        //@ open VecDeque_raw(t, self_bw, alloc_id, ptr, cap, new_head.0, len);
         //@ close VecDeque_raw(t, self1, alloc_id, ptr, cap, new_head.0, len + 1);
         //@ RingBuf_insert_front_slot::<T>(alloc_id.lft, t, ptr, cap, head, new_head.0, len, element);
     }
