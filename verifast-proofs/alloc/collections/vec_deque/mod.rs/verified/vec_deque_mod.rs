@@ -3332,7 +3332,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
     /// Copies a potentially wrapping block of memory len long from src to dest.
     /// (abs(dst - src) + len) must be no larger than capacity() (There must be at
     /// most one continuous overlapping region between src and dest).
-    unsafe fn wrap_copy(&mut self, src: WrappedIndex, dst: WrappedIndex, len: usize)
+    unsafe fn wrap_copy(&mut self, src: WrappedIndex, mut dst: WrappedIndex, len: usize)
     /*@
     req thread_token(?t) &*&
         *self |-> ?self0 &*& VecDeque_raw(t, self0, ?alloc_id, ?buf_ptr, ?cap, ?head, ?len0) &*&
@@ -3391,8 +3391,13 @@ impl<T, A: Allocator> VecDeque<T, A> {
             //@ close WrapCopyResultOpt_::<T>(true, alloc_id.lft, buf_ptr, cap, s0, d0, len, vs);
             return;
         }
-        let dst_ref = &dst;
-        if unsafe { src.eq_wrapped__VeriFast_wrapper(dst_ref) } {
+        //@ let dst_ref_p = precreate_ref(&dst);
+        //@ close_points_to(&dst);
+        //@ init_ref_readonly(dst_ref_p, 1/2);
+        let eq_sd = unsafe { src.eq_wrapped__VeriFast_wrapper(&dst) };
+        //@ end_ref_readonly(dst_ref_p);
+        //@ open_points_to(&dst);
+        if eq_sd {
             //@ open WrapCopySrcDstOpt_::<T>(false, alloc_id.lft, buf_ptr, cap, s0, d0, len, vs);
             //@ open WrapCopySrcDst_::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len, vs);
             //@ close WrapCopyResult_::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len, vs);
@@ -7657,8 +7662,8 @@ mod index {
         }
 
         pub(super) unsafe fn eq_wrapped__VeriFast_wrapper(&self, rhs: &WrappedIndex) -> bool
-        //@ req [?f1](*self).0 |-> ?v1 &*& [?f2](*rhs).0 |-> ?v2;
-        //@ ens [f1](*self).0 |-> v1 &*& [f2](*rhs).0 |-> v2 &*& result == (v1 == v2);
+        //@ req [?f1](*self).0 |-> ?v1 &*& [?f2](*rhs |-> ?v2);
+        //@ ens [f1](*self).0 |-> v1 &*& [f2](*rhs |-> v2) &*& result == (v1 == v2.0);
         //@ on_unwind_ens false;
         //@ assume_correct
         {

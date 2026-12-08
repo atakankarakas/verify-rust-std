@@ -57,6 +57,7 @@ cp original/vec_deque_mod.rs "$STAGE/original/vec_deque/mod.rs"
 
 cp -a "$STAGE/original" "$STAGE/with-directives"
 cp ../../../raw_vec/mod.rs/with-directives/raw_vec.rs "$STAGE/with-directives/raw_vec/mod.rs"
+cp with-directives/vec_deque_mod.rs "$STAGE/with-directives/vec_deque/mod.rs"
 
 cp -a "$STAGE/with-directives" "$STAGE/verified"
 cp verified/raw_vec_mod.rs "$STAGE/verified/raw_vec/mod.rs"
