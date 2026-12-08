@@ -865,7 +865,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
     /*@
     req thread_token(?t) &*&
         *self |-> ?self0 &*& VecDeque_raw(t, self0, ?alloc_id, ?ptr, ?cap, ?head, ?len) &*&
-        off.0 < cap &*&
+        0 <= off.0 &*& off.0 < cap &*&
         points_to_at_lft(alloc_id.lft, ptr + off.0, ?v);
     @*/
     /*@
@@ -922,7 +922,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
     unsafe fn buffer_range(&self, range: Range<usize>) -> *mut [T]
     /*@
     req [_]VecDeque_share_(?k, ?t, self, ?alloc_id, ?ptr, ?cap, ?head, ?len) &*& [?q]lifetime_token(k) &*&
-        range.start <= range.end &*& range.end <= cap &*&
+        0 <= range.start &*& range.start <= range.end &*& range.end <= cap &*&
         range.start * std::mem::size_of::<T>() <= isize::MAX &*&
         pointer_within_limits(ptr + range.start) == true;
     @*/
@@ -1669,6 +1669,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
             Layout::new::<T>().repeat(capacity) == some(pair(?allocLayout, ?stride)) &*&
             alloc_block_in(alloc_id, ptr as *u8, allocLayout)
         }) &*&
+        0 <= initialized.start &*&
         initialized.start <= initialized.end &*&
         initialized.end <= capacity &*&
         (initialized.start == 0 && capacity == 0 || initialized.start < capacity) &*&
@@ -4500,7 +4501,7 @@ mod index {
     /// Returns the index in the underlying buffer for a given logical element index.
     #[inline]
     pub(super) fn wrap_index(logical_index: usize, capacity: usize) -> WrappedIndex
-    //@ req (logical_index == 0 && capacity == 0) || logical_index < capacity || (logical_index >= capacity && logical_index - capacity < capacity);
+    //@ req true;
     //@ ens result.0 == (if logical_index >= capacity { logical_index - capacity } else { logical_index });
     {
         debug_assert!(
@@ -4539,7 +4540,7 @@ mod index {
         /// Safety invariant: the newly constructed index must still be in-bounds for the VecDeque
         #[inline(always)]
         pub(super) unsafe fn add(self, offset: usize) -> Self
-        //@ req self.0 + offset <= usize::MAX;
+        //@ req 0 <= self.0 &*& self.0 + offset <= usize::MAX;
         //@ ens result.0 == self.0 + offset;
         {
             Self(self.0 + offset)
@@ -4548,7 +4549,7 @@ mod index {
         /// Safety invariant: the newly constructed index must still be in-bounds for the VecDeque
         #[inline(always)]
         pub(super) unsafe fn sub(self, offset: usize) -> Self
-        //@ req self.0 >= offset;
+        //@ req 0 <= self.0 &*& self.0 >= offset &*& self.0 <= usize::MAX;
         //@ ens result.0 == self.0 - offset;
         {
             debug_assert!(self.0 >= offset);
@@ -4565,7 +4566,7 @@ mod index {
 
         #[inline(always)]
         pub(super) fn abs_diff(self, other: Self) -> usize
-        //@ req true;
+        //@ req 0 <= self.0 &*& self.0 <= usize::MAX &*& 0 <= other.0 &*& other.0 <= usize::MAX;
         //@ ens result == (if self.0 >= other.0 { self.0 - other.0 } else { other.0 - self.0 });
         {
             self.0.abs_diff(other.0)
@@ -4573,7 +4574,7 @@ mod index {
 
         #[inline(always)]
         pub(super) fn as_index(self) -> usize
-        //@ req true;
+        //@ req 0 <= self.0 &*& self.0 <= usize::MAX;
         //@ ens result == self.0;
         {
             self.0
@@ -4581,7 +4582,7 @@ mod index {
 
         #[inline(always)]
         pub(super) fn is_zero(self) -> bool
-        //@ req true;
+        //@ req 0 <= self.0 &*& self.0 <= usize::MAX;
         //@ ens result == (self.0 == 0);
         {
             self.0 == 0
