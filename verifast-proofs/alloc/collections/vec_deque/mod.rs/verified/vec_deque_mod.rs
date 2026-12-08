@@ -2472,7 +2472,6 @@ lem rotate_right_finish<T>(is_zst: bool, lft: lifetime_t, t: thread_id_t, ptr: *
 }
 
 pred IterBound<I>(t: thread_id_t, it: I; max_len: usize);
-pred IterBoundRem<I>(t: thread_id_t, it: I, total_max: usize, take_n: usize;);
 pred IterExhausted(t: thread_id_t, k: usize;);
 pred WriteIterGuardDropToken<T, A>(t: thread_id_t, deque: *VecDeque<T, A>, alloc_id: alloc_id_t, buf_ptr: *T, cap: usize, head: usize, len0: usize, written: usize;);
 
@@ -4197,18 +4196,17 @@ impl<T, A: Allocator> VecDeque<T, A> {
                 //@ write_iter_wrap_prep::<T>(std::mem::size_of::<T>() == 0, alloc_id.lft, t, buf_ptr, cap, head, len0, dst.0, len);
                 // ignore-tidy-undocumented-unsafe
                 unsafe {
-                    guard.deque.write_iter(
+                    write_iter_by_ref_take__VeriFast_wrapper(
+                        guard.deque,
                         dst,
-                        by_ref_take__VeriFast_wrapper(&mut iter, head_room),
+                        &mut iter,
+                        head_room,
                         &mut guard.written,
                     );
                     //@ assert IterExhausted(t, ?k1);
+                    //@ leak IterExhausted(t, k1);
                     //@ write_iter_wrap_mid::<T>(std::mem::size_of::<T>() == 0, alloc_id.lft, t, buf_ptr, cap, head, len0, dst.0, len, k1);
-                    guard.deque.write_iter(
-                        WrappedIndex::zero(),
-                        iter_unlock__VeriFast_wrapper(iter),
-                        &mut guard.written,
-                    );
+                    guard.deque.write_iter(WrappedIndex::zero(), iter, &mut guard.written);
                     //@ assert IterExhausted(t, ?k2);
                     //@ leak IterExhausted(t, k2);
                     //@ write_iter_wrap_finish::<T>(std::mem::size_of::<T>() == 0, alloc_id.lft, t, buf_ptr, cap, head, len0, dst.0, len, k1, k2);
@@ -8542,42 +8540,41 @@ ens thread_token(fst(args)) &*&
     iter.enumerate().for_each(f);
 }
 
-unsafe fn by_ref_take__VeriFast_wrapper<'a, I: Iterator>(
-    iter: &'a mut I,
-    n: usize,
-) -> core::iter::Take<ByRefSized<'a, I>>
-/*@
-req thread_token(?t) &*& *iter |-> ?it0 &*& IterBound(t, it0, ?max_len) &*&
-    0 <= n &*& n <= max_len;
-@*/
-/*@
-ens thread_token(t) &*&
-    *iter |-> ?it1 &*&
-    IterBound(t, result, n) &*&
-    IterBoundRem(t, it1, max_len, n);
-@*/
-//@ on_unwind_ens false;
-//@ assume_correct
-{
-    ByRefSized(iter).take(n)
-}
-
-unsafe fn iter_unlock__VeriFast_wrapper<I: Iterator>(iter: I) -> I
+unsafe fn write_iter_by_ref_take__VeriFast_wrapper<T, A: Allocator, I: Iterator<Item = T>>(
+    deque: &mut VecDeque<T, A>,
+    dst: WrappedIndex,
+    iter: &mut I,
+    head_room: usize,
+    written: &mut usize,
+)
 /*@
 req thread_token(?t) &*&
-    IterBoundRem(t, iter, ?max_len, ?n) &*&
-    IterExhausted(t, ?k1) &*&
-    0 <= k1 &*& k1 <= n &*& n <= max_len;
+    *deque |-> ?d0 &*& VecDeque_raw(t, d0, ?alloc_id, ?buf_ptr, ?cap, ?head, ?len0) &*&
+    *iter |-> ?it0 &*& IterBound(t, it0, ?max_len) &*&
+    *written |-> ?w0 &*&
+    0 <= head_room &*& head_room <= max_len &*&
+    0 <= dst.0 &*& dst.0 + head_room <= cap &*&
+    w0 + head_room <= usize::MAX &*&
+    array_at_lft_::<T>(alloc_id.lft, buf_ptr + dst.0, head_room, _);
 @*/
 /*@
 ens thread_token(t) &*&
-    result == iter &*&
-    IterBound(t, result, if k1 == n { max_len - n } else { 0 });
+    *deque |-> ?d1 &*& VecDeque_raw(t, d1, alloc_id, buf_ptr, cap, head, len0) &*&
+    IterExhausted(t, ?k1) &*&
+    *iter |-> ?it1 &*&
+    IterBound(t, it1, if k1 == head_room { max_len - head_room } else { 0 }) &*&
+    *written |-> w0 + k1 &*&
+    0 <= k1 &*& k1 <= head_room &*&
+    array_at_lft::<T>(alloc_id.lft, buf_ptr + dst.0, k1, ?elems) &*&
+    foreach(elems, own::<T>(t)) &*&
+    array_at_lft_::<T>(alloc_id.lft, buf_ptr + dst.0 + k1, head_room - k1, _);
 @*/
 //@ on_unwind_ens false;
 //@ assume_correct
 {
-    iter
+    unsafe {
+        deque.write_iter(dst, ByRefSized(iter).take(head_room), written);
+    }
 }
 
 unsafe fn prep_write_iter_guard_drop__VeriFast_wrapper<T, A: Allocator, G>()
