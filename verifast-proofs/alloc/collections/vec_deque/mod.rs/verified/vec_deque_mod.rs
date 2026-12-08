@@ -30,6 +30,7 @@ use crate::vec::Vec;
 //@ use raw_vec::{RawVec, RawVec_share_};
 //@ use std::option::Option;
 //@ use std::ops::Range;
+//@ use vec_deque::index::WrappedIndex;
 
 #[macro_use]
 mod macros;
