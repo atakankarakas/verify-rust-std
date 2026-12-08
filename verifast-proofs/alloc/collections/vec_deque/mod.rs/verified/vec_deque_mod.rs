@@ -4573,6 +4573,18 @@ mod index {
     #[repr(transparent)]
     pub(super) struct WrappedIndex(usize);
 
+    /*@
+    pred <WrappedIndex>.own(t, v) = 0 <= v.0 &*& v.0 <= usize::MAX;
+
+    lem WrappedIndex_send(t1: thread_id_t)
+        req WrappedIndex_own(?t0, ?v);
+        ens WrappedIndex_own(t1, v);
+    {
+        open WrappedIndex_own(t0, v);
+        close WrappedIndex_own(t1, v);
+    }
+    @*/
+
     impl WrappedIndex {
         /// The newly constructed index has to be in-bounds for the VecDeque
         /// that uses the index.
