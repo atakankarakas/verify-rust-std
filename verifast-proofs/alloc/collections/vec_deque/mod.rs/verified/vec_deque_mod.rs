@@ -2588,15 +2588,29 @@ impl<T, A: Allocator> VecDeque<T, A> {
         // can't use is_contiguous() because the capacity is already updated.
         //@ assert *self |-> ?self_a;
         //@ VecDeque_raw_inv2();
-        //@ open_points_to(self);
-        //@ let h_ref = precreate_ref(&(*self).head);
-        //@ init_ref_readonly(h_ref, 1/2);
-        let is_contig = unsafe { wrapped_index_le_usize__VeriFast_wrapper(
-            &self.head,
-            old_capacity - self.len,
+        //@ let k_ic = begin_lifetime();
+        //@ share_VecDeque(k_ic, self);
+        //@ let self_ref_ic = precreate_ref(self);
+        //@ init_ref_VecDeque_k(k_ic, self_ref_ic);
+        //@ open_frac_borrow(k_ic, ref_initialized_(self_ref_ic), 1/2);
+        //@ open [?fic]ref_initialized_::<VecDeque<T, A>>(self_ref_ic)();
+        let is_contig = unsafe { vec_deque_head_le__VeriFast_wrapper(
+            self,
+            {
+                //@ open VecDeque_share_(k_ic, t, self, alloc_id, buf_ptr, new_cap, head, len);
+                //@ open_frac_borrow(k_ic, VecDeque_frac_borrow_content(self, head, len), 1/4);
+                //@ open [?flic]VecDeque_frac_borrow_content::<T, A>(self, head, len)();
+                let rhs = old_capacity - self.len;
+                //@ close [flic]VecDeque_frac_borrow_content::<T, A>(self, head, len)();
+                //@ close_frac_borrow(flic, VecDeque_frac_borrow_content(self, head, len));
+                rhs
+            },
         ) };
-        //@ end_ref_readonly(h_ref);
-        //@ close_points_to(self);
+        //@ close [fic]ref_initialized_::<VecDeque<T, A>>(self_ref_ic)();
+        //@ close_frac_borrow(fic, ref_initialized_(self_ref_ic));
+        //@ end_lifetime(k_ic);
+        //@ end_share_VecDeque(self);
+        //@ VecDeque_raw_inv2();
         if is_contig {
             // A
             // Nop
@@ -2712,13 +2726,12 @@ impl<T, A: Allocator> VecDeque<T, A> {
             //@ assert VecDeque_raw(t, self_e, alloc_id, buf_ptr, new_cap, ?fin_h, len);
             //@ let k_e = begin_lifetime();
             //@ share_VecDeque(k_e, self);
-            //@ open VecDeque_share_(k_e, t, self, alloc_id, buf_ptr, new_cap, fin_h, len);
-            //@ open_frac_borrow(k_e, VecDeque_frac_borrow_content(self, fin_h, len), 1/2);
-            //@ open [?fhe]VecDeque_frac_borrow_content::<T, A>(self, fin_h, len)();
-            //@ let h_ref_e = precreate_ref(&(*self).head);
-            //@ init_ref_readonly(h_ref_e, 1/2);
-            let head_lt_cap = unsafe { wrapped_index_lt_usize__VeriFast_wrapper(
-                &self.head,
+            //@ let self_ref_e0 = precreate_ref(self);
+            //@ init_ref_VecDeque_k(k_e, self_ref_e0);
+            //@ open_frac_borrow(k_e, ref_initialized_(self_ref_e0), 1/2);
+            //@ open [?fe0]ref_initialized_::<VecDeque<T, A>>(self_ref_e0)();
+            let head_lt_cap = unsafe { vec_deque_head_lt__VeriFast_wrapper(
+                self,
                 {
                     //@ let self_ref_e1 = precreate_ref(self);
                     //@ init_ref_VecDeque_k(k_e, self_ref_e1);
@@ -2730,9 +2743,8 @@ impl<T, A: Allocator> VecDeque<T, A> {
                     c_e1
                 },
             ) };
-            //@ end_ref_readonly(h_ref_e);
-            //@ close [fhe]VecDeque_frac_borrow_content::<T, A>(self, fin_h, len)();
-            //@ close_frac_borrow(fhe, VecDeque_frac_borrow_content(self, fin_h, len));
+            //@ close [fe0]ref_initialized_::<VecDeque<T, A>>(self_ref_e0)();
+            //@ close_frac_borrow(fe0, ref_initialized_(self_ref_e0));
             let ok = if head_lt_cap {
                 true
             } else {
@@ -3509,15 +3521,29 @@ impl<T, A: Allocator> VecDeque<T, A> {
         //@ VecDeque_raw_inv2();
         // Moral equivalent of self.head + self.len <= target_cap. Won't overflow
         // because `self.len <= target_cap`.
-        //@ open_points_to(self);
-        //@ let h_ref = precreate_ref(&(*self).head);
-        //@ init_ref_readonly(h_ref, 1/2);
-        let is_contig = unsafe { wrapped_index_le_usize__VeriFast_wrapper(
-            &self.head,
-            target_cap - self.len,
+        //@ let k_ic = begin_lifetime();
+        //@ share_VecDeque(k_ic, self);
+        //@ let self_ref_ic = precreate_ref(self);
+        //@ init_ref_VecDeque_k(k_ic, self_ref_ic);
+        //@ open_frac_borrow(k_ic, ref_initialized_(self_ref_ic), 1/2);
+        //@ open [?fic]ref_initialized_::<VecDeque<T, A>>(self_ref_ic)();
+        let is_contig = unsafe { vec_deque_head_le__VeriFast_wrapper(
+            self,
+            {
+                //@ open VecDeque_share_(k_ic, t, self, alloc_id, buf_ptr, cap, head, len);
+                //@ open_frac_borrow(k_ic, VecDeque_frac_borrow_content(self, head, len), 1/4);
+                //@ open [?flic]VecDeque_frac_borrow_content::<T, A>(self, head, len)();
+                let rhs = target_cap - self.len;
+                //@ close [flic]VecDeque_frac_borrow_content::<T, A>(self, head, len)();
+                //@ close_frac_borrow(flic, VecDeque_frac_borrow_content(self, head, len));
+                rhs
+            },
         ) };
-        //@ end_ref_readonly(h_ref);
-        //@ close_points_to(self);
+        //@ close [fic]ref_initialized_::<VecDeque<T, A>>(self_ref_ic)();
+        //@ close_frac_borrow(fic, ref_initialized_(self_ref_ic));
+        //@ end_lifetime(k_ic);
+        //@ end_share_VecDeque(self);
+        //@ VecDeque_raw_inv2();
         if is_contig {
             // The deque's buffer is contiguous, so no need to copy anything around.
             //@ open RingBuf::<T>(alloc_id.lft, t, buf_ptr, target_cap, head, len);
@@ -6554,22 +6580,28 @@ unsafe fn wrapped_index_add_usize__VeriFast_wrapper(a: WrappedIndex, b: usize) -
     a + b
 }
 
-unsafe fn wrapped_index_le_usize__VeriFast_wrapper(a: &WrappedIndex, b: usize) -> bool
-//@ req [?fa](*a |-> ?av);
-//@ ens [fa](*a |-> av) &*& result == (av.0 <= b);
+unsafe fn vec_deque_head_le__VeriFast_wrapper<T, A: Allocator>(
+    d: &VecDeque<T, A>,
+    rhs: usize,
+) -> bool
+//@ req [_]VecDeque_share_(?k, ?t, d, ?alloc_id, ?ptr, ?cap, ?head, ?len) &*& [?q]lifetime_token(k);
+//@ ens [q]lifetime_token(k) &*& result == (head <= rhs);
 //@ on_unwind_ens false;
 //@ assume_correct
 {
-    core::cmp::PartialOrd::le(a, &b)
+    d.head <= rhs
 }
 
-unsafe fn wrapped_index_lt_usize__VeriFast_wrapper(a: &WrappedIndex, b: usize) -> bool
-//@ req [?fa](*a |-> ?av);
-//@ ens [fa](*a |-> av) &*& result == (av.0 < b);
+unsafe fn vec_deque_head_lt__VeriFast_wrapper<T, A: Allocator>(
+    d: &VecDeque<T, A>,
+    rhs: usize,
+) -> bool
+//@ req [_]VecDeque_share_(?k, ?t, d, ?alloc_id, ?ptr, ?cap, ?head, ?len) &*& [?q]lifetime_token(k);
+//@ ens [q]lifetime_token(k) &*& result == (head < rhs);
 //@ on_unwind_ens false;
 //@ assume_correct
 {
-    core::cmp::PartialOrd::lt(a, &b)
+    d.head < rhs
 }
 
 fn slice_as_ptr__VeriFast_wrapper<T>(s: &[T]) -> *const T
