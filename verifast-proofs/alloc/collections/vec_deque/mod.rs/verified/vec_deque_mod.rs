@@ -471,7 +471,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
     /// Marginally more convenient
     #[inline]
     fn ptr(&self) -> *mut T
-    //@ req [?q]lifetime_token(?k) &*& [_]VecDeque_share_(k, ?t, self, ?alloc_id, ?ptr, ?cap, ?head, ?len);
+    //@ req [_]VecDeque_share_(?k, ?t, self, ?alloc_id, ?ptr, ?cap, ?head, ?len) &*& [?q]lifetime_token(k);
     //@ ens [q]lifetime_token(k) &*& result == ptr;
     {
         //@ open VecDeque_share_(k, t, self, alloc_id, ptr, cap, head, len);
@@ -576,8 +576,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
     #[inline]
     unsafe fn buffer_range(&self, range: Range<usize>) -> *mut [T]
     /*@
-    req [?q]lifetime_token(?k) &*&
-        [_]VecDeque_share_(k, ?t, self, ?alloc_id, ?ptr, ?cap, ?head, ?len) &*&
+    req [_]VecDeque_share_(?k, ?t, self, ?alloc_id, ?ptr, ?cap, ?head, ?len) &*& [?q]lifetime_token(k) &*&
         range.start <= range.end &*& range.end <= cap &*&
         range.start * std::mem::size_of::<T>() <= isize::MAX &*&
         pointer_within_limits(ptr + range.start) == true;
