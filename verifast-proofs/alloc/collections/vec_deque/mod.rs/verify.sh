@@ -83,6 +83,11 @@ for FN in \
   "vec_deque::VecDeque::<T, A>::buffer_range" \
   "vec_deque::VecDeque::<T, A>::push_unchecked" \
   "vec_deque::VecDeque::<T, A>::push_front_unchecked" \
+  "vec_deque::VecDeque::<T, A>::copy" \
+  "vec_deque::VecDeque::<T, A>::copy_nonoverlapping" \
+  "vec_deque::VecDeque::<T, A>::copy_slice" \
+  "vec_deque::VecDeque::<T, A>::handle_capacity_increase" \
+  "vec_deque::VecDeque::<T, A>::abort_shrink" \
   "vec_deque::VecDeque::<T, A>::from_contiguous_raw_parts_in"; do
   grep -qF "Verifying function '$FN'" "$STAGE/vf.log" || { echo "MISSING VERIFIED FN: $FN"; exit 1; }
 done
