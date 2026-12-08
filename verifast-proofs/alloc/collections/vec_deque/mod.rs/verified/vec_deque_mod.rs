@@ -2472,8 +2472,22 @@ lem rotate_right_finish<T>(is_zst: bool, lft: lifetime_t, t: thread_id_t, ptr: *
 }
 
 pred IterBound<I>(t: thread_id_t, it: I; max_len: usize);
-pred IterExhausted(t: thread_id_t, k: usize;);
+pred IterBoundRem<I>(t: thread_id_t, it: I, total_max: usize, take_n: usize;);
+pred IterExhausted(t: thread_id_t, k: usize;) = true;
 pred WriteIterGuardDropToken<T, A>(t: thread_id_t, deque: *VecDeque<T, A>, alloc_id: alloc_id_t, buf_ptr: *T, cap: usize, head: usize, len0: usize, written: usize;);
+
+lem RingBuf_ptr_limits<T>(lft: lifetime_t, t: thread_id_t, ptr: *T, cap: usize, head: usize, len: usize)
+    req RingBuf::<T>(lft, t, ptr, cap, head, len);
+    ens RingBuf::<T>(lft, t, ptr, cap, head, len) &*& pointer_within_limits(ptr) == true;
+{
+    open RingBuf::<T>(lft, t, ptr, cap, head, len);
+    if head + len <= cap {
+        array_at_lft__inv::<T>();
+    } else {
+        array_at_lft_inv::<T>();
+    }
+    close RingBuf::<T>(lft, t, ptr, cap, head, len);
+}
 
 lem ZST_RingBuf_append<T>(lft: lifetime_t, t: thread_id_t, ptr: *T, cap: usize, head: usize, len0: usize, k: usize)
     req std::mem::size_of::<T>() == 0 &*& ptr != 0 &*& ptr as usize % std::mem::align_of::<T>() == 0 &*&
@@ -2543,6 +2557,7 @@ lem write_iter_nowrap_prep<T>(is_zst: bool, lft: lifetime_t, t: thread_id_t, ptr
         WriteIterNoWrapCtx::<T>(is_zst, lft, t, ptr, cap, head, len0, dst_idx, len);
 {
     if is_zst {
+        RingBuf_ptr_limits::<T>(lft, t, ptr, cap, head, len0);
         close array_at_lft_::<u8>(lft, ptr as *u8, 0, []);
         u8s_at_lft__to_array_at_lft_::<T>(ptr + dst_idx, len);
         close WriteIterNoWrapCtx::<T>(true, lft, t, ptr, cap, head, len0, dst_idx, len);
@@ -2658,6 +2673,7 @@ lem write_iter_wrap_prep<T>(is_zst: bool, lft: lifetime_t, t: thread_id_t, ptr: 
         WriteIterWrapS1::<T>(is_zst, lft, t, ptr, cap, head, len0, dst_idx, len);
 {
     if is_zst {
+        RingBuf_ptr_limits::<T>(lft, t, ptr, cap, head, len0);
         close array_at_lft_::<u8>(lft, ptr as *u8, 0, []);
         u8s_at_lft__to_array_at_lft_::<T>(ptr + dst_idx, cap - dst_idx);
         close WriteIterWrapS1::<T>(true, lft, t, ptr, cap, head, len0, dst_idx, len);
@@ -2690,6 +2706,7 @@ lem write_iter_wrap_mid<T>(is_zst: bool, lft: lifetime_t, t: thread_id_t, ptr: *
     if is_zst {
         leak array_at_lft_::<T>(lft, ptr + dst_idx + k1, hr - k1, _);
         ZST_RingBuf_append::<T>(lft, t, ptr, cap, head, len0, k1);
+        RingBuf_ptr_limits::<T>(lft, t, ptr, cap, head, len0 + k1);
         close array_at_lft_::<u8>(lft, ptr as *u8, 0, []);
         u8s_at_lft__to_array_at_lft_::<T>(ptr + 0, rem);
         close WriteIterWrapS2::<T>(true, lft, t, ptr, cap, head, len0, dst_idx, len, k1);
@@ -4081,43 +4098,17 @@ impl<T, A: Allocator> VecDeque<T, A> {
     /// Assumes no wrapping around happens.
     /// Assumes capacity is sufficient.
     #[inline]
-    unsafe fn write_iter<I: Iterator<Item = T>>(
+    unsafe fn write_iter(
         &mut self,
         dst: WrappedIndex,
-        iter: I,
+        iter: impl Iterator<Item = T>,
         written: &mut usize,
-    )
-    /*@
-    req thread_token(?t) &*&
-        *self |-> ?self0 &*& VecDeque_raw(t, self0, ?alloc_id, ?buf_ptr, ?cap, ?head, ?len0) &*&
-        *written |-> ?w0 &*&
-        IterBound(t, iter, ?max_len) &*&
-        0 <= dst.0 &*& dst.0 + max_len <= cap &*&
-        w0 + max_len <= usize::MAX &*&
-        array_at_lft_::<T>(alloc_id.lft, buf_ptr + dst.0, max_len, _);
-    @*/
-    /*@
-    ens thread_token(t) &*&
-        *self |-> ?self1 &*& VecDeque_raw(t, self1, alloc_id, buf_ptr, cap, head, len0) &*&
-        IterExhausted(t, ?k) &*&
-        *written |-> w0 + k &*&
-        0 <= k &*& k <= max_len &*&
-        array_at_lft::<T>(alloc_id.lft, buf_ptr + dst.0, k, ?elems) &*&
-        foreach(elems, own::<T>(t)) &*&
-        array_at_lft_::<T>(alloc_id.lft, buf_ptr + dst.0 + k, max_len - k, _);
-    @*/
-    {
-        //@ assert array_at_lft_::<T>(alloc_id.lft, ?dst_ptr, max_len, _);
-        //@ close exists::<pair<thread_id_t, pair<*VecDeque<T, A>, pair<*T, *usize>>>>(pair(t, pair(self, pair(dst_ptr, written))));
+    ) {
         // ignore-tidy-undocumented-unsafe
-        unsafe {
-            iter_enumerate_for_each_write_iter__VeriFast_wrapper::<T, A, _, _>(
-                iter,
-                |(i, element)| unsafe {
-                    write_iter_step__VeriFast_wrapper(self, dst, i, element, written);
-                },
-            );
-        }
+        iter.enumerate().for_each(|(i, element)| unsafe {
+            self.buffer_write(dst.add(i), element);
+            *written += 1;
+        });
     }
 
     /// Writes all values from `iter` to `dst`, wrapping
@@ -4179,30 +4170,38 @@ impl<T, A: Allocator> VecDeque<T, A> {
 
         let res = {
             let mut guard = Guard { deque: self, written: 0 };
-            //@ open_points_to(&guard);
 
             if head_room >= len {
+                //@ open_points_to(&guard);
+                //@ points_to_limits(&guard.written);
                 //@ write_iter_nowrap_prep::<T>(std::mem::size_of::<T>() == 0, alloc_id.lft, t, buf_ptr, cap, head, len0, dst.0, len);
                 // ignore-tidy-undocumented-unsafe
-                unsafe { guard.deque.write_iter(dst, iter, &mut guard.written) };
+                unsafe {
+                    write_iter_call__VeriFast_wrapper(guard.deque, dst, iter, &mut guard.written);
+                }
                 //@ assert IterExhausted(t, ?k_nw);
                 //@ leak IterExhausted(t, k_nw);
                 //@ write_iter_nowrap_finish::<T>(std::mem::size_of::<T>() == 0, alloc_id.lft, t, buf_ptr, cap, head, len0, dst.0, len, k_nw);
             } else {
+                //@ open_points_to(&guard);
+                //@ points_to_limits(&guard.written);
                 //@ write_iter_wrap_prep::<T>(std::mem::size_of::<T>() == 0, alloc_id.lft, t, buf_ptr, cap, head, len0, dst.0, len);
                 // ignore-tidy-undocumented-unsafe
                 unsafe {
-                    write_iter_by_ref_take__VeriFast_wrapper(
+                    write_iter_call__VeriFast_wrapper(
                         guard.deque,
                         dst,
-                        &mut iter,
-                        head_room,
+                        by_ref_take__VeriFast_wrapper(&mut iter, head_room),
                         &mut guard.written,
                     );
                     //@ assert IterExhausted(t, ?k1);
-                    //@ leak IterExhausted(t, k1);
                     //@ write_iter_wrap_mid::<T>(std::mem::size_of::<T>() == 0, alloc_id.lft, t, buf_ptr, cap, head, len0, dst.0, len, k1);
-                    guard.deque.write_iter(WrappedIndex::zero(), iter, &mut guard.written);
+                    write_iter_call__VeriFast_wrapper(
+                        guard.deque,
+                        WrappedIndex::zero(),
+                        iter_unlock__VeriFast_wrapper(iter),
+                        &mut guard.written,
+                    );
                     //@ assert IterExhausted(t, ?k2);
                     //@ leak IterExhausted(t, k2);
                     //@ write_iter_wrap_finish::<T>(std::mem::size_of::<T>() == 0, alloc_id.lft, t, buf_ptr, cap, head, len0, dst.0, len, k1, k2);
@@ -8500,76 +8499,187 @@ ens thread_token(t) &*&
     }
 }
 
-unsafe fn iter_enumerate_for_each_write_iter__VeriFast_wrapper<
-    T,
-    A: Allocator,
-    I: Iterator<Item = T>,
-    F: FnMut((usize, T)),
->(
-    iter: I,
-    f: F,
-)
-/*@
-req exists::<pair<thread_id_t, pair<*VecDeque<T, A>, pair<*T, *usize>>>>(?args) &*&
-    thread_token(fst(args)) &*&
-    *fst(snd(args)) |-> ?d0 &*&
-    VecDeque_raw(fst(args), d0, ?alloc_id, ?buf_ptr, ?cap, ?head, ?len0) &*&
-    *snd(snd(snd(args))) |-> ?w0 &*&
-    IterBound(fst(args), iter, ?max_len) &*&
-    w0 + max_len <= usize::MAX &*&
-    array_at_lft_::<T>(alloc_id.lft, fst(snd(snd(args))), max_len, _);
-@*/
-/*@
-ens thread_token(fst(args)) &*&
-    *fst(snd(args)) |-> ?d1 &*&
-    VecDeque_raw(fst(args), d1, alloc_id, buf_ptr, cap, head, len0) &*&
-    IterExhausted(fst(args), ?k) &*&
-    *snd(snd(snd(args))) |-> w0 + k &*&
-    0 <= k &*& k <= max_len &*&
-    array_at_lft::<T>(alloc_id.lft, fst(snd(snd(args))), k, ?elems) &*&
-    foreach(elems, own::<T>(fst(args))) &*&
-    array_at_lft_::<T>(alloc_id.lft, fst(snd(snd(args))) + k, max_len - k, _);
-@*/
-//@ on_unwind_ens false;
-//@ assume_correct
-{
-    iter.enumerate().for_each(f);
-}
-
-unsafe fn write_iter_by_ref_take__VeriFast_wrapper<T, A: Allocator, I: Iterator<Item = T>>(
+unsafe fn write_iter_call__VeriFast_wrapper<T, A: Allocator, I: Iterator<Item = T>>(
     deque: &mut VecDeque<T, A>,
     dst: WrappedIndex,
-    iter: &mut I,
-    head_room: usize,
+    iter: I,
     written: &mut usize,
 )
 /*@
 req thread_token(?t) &*&
     *deque |-> ?d0 &*& VecDeque_raw(t, d0, ?alloc_id, ?buf_ptr, ?cap, ?head, ?len0) &*&
-    *iter |-> ?it0 &*& IterBound(t, it0, ?max_len) &*&
     *written |-> ?w0 &*&
-    0 <= head_room &*& head_room <= max_len &*&
-    0 <= dst.0 &*& dst.0 + head_room <= cap &*&
-    w0 + head_room <= usize::MAX &*&
-    array_at_lft_::<T>(alloc_id.lft, buf_ptr + dst.0, head_room, _);
+    IterBound(t, iter, ?max_len) &*&
+    0 <= dst.0 &*& dst.0 + max_len <= cap &*&
+    w0 + max_len <= usize::MAX &*&
+    array_at_lft_::<T>(alloc_id.lft, buf_ptr + dst.0, max_len, _);
 @*/
 /*@
 ens thread_token(t) &*&
     *deque |-> ?d1 &*& VecDeque_raw(t, d1, alloc_id, buf_ptr, cap, head, len0) &*&
-    IterExhausted(t, ?k1) &*&
-    *iter |-> ?it1 &*&
-    IterBound(t, it1, if k1 == head_room { max_len - head_room } else { 0 }) &*&
-    *written |-> w0 + k1 &*&
-    0 <= k1 &*& k1 <= head_room &*&
-    array_at_lft::<T>(alloc_id.lft, buf_ptr + dst.0, k1, ?elems) &*&
+    IterExhausted(t, ?k) &*&
+    *written |-> w0 + k &*&
+    0 <= k &*& k <= max_len &*&
+    array_at_lft::<T>(alloc_id.lft, buf_ptr + dst.0, k, ?elems) &*&
     foreach(elems, own::<T>(t)) &*&
-    array_at_lft_::<T>(alloc_id.lft, buf_ptr + dst.0 + k1, head_room - k1, _);
+    array_at_lft_::<T>(alloc_id.lft, buf_ptr + dst.0 + k, max_len - k, _);
 @*/
 //@ on_unwind_ens false;
 //@ assume_correct
 {
+    unsafe { deque.write_iter(dst, iter, written) };
+}
+
+unsafe fn by_ref_take__VeriFast_wrapper<'a, I: Iterator>(
+    iter: &'a mut I,
+    n: usize,
+) -> core::iter::Take<ByRefSized<'a, I>>
+/*@
+req thread_token(?t) &*& *iter |-> ?it0 &*& IterBound(t, it0, ?max_len) &*&
+    0 <= n &*& n <= max_len;
+@*/
+/*@
+ens thread_token(t) &*&
+    *iter |-> ?it1 &*&
+    IterBound(t, result, n) &*&
+    IterBoundRem(t, it1, max_len, n);
+@*/
+//@ on_unwind_ens false;
+//@ assume_correct
+{
+    ByRefSized(iter).take(n)
+}
+
+unsafe fn iter_unlock__VeriFast_wrapper<I: Iterator>(iter: I) -> I
+/*@
+req thread_token(?t) &*&
+    IterBoundRem(t, iter, ?max_len, ?n) &*&
+    IterExhausted(t, ?k1) &*&
+    0 <= k1 &*& k1 <= n &*& n <= max_len;
+@*/
+/*@
+ens thread_token(t) &*&
+    result == iter &*&
+    IterBound(t, result, if k1 == n { max_len - n } else { 0 });
+@*/
+//@ on_unwind_ens false;
+//@ assume_correct
+{
+    iter
+}
+
+unsafe fn iter_next_bound__VeriFast_wrapper<T, I: Iterator<Item = T>>(
+    iter: &mut I,
+) -> Option<T>
+/*@
+req thread_token(?t) &*& *iter |-> ?it0 &*& IterBound(t, it0, ?max_len);
+@*/
+/*@
+ens thread_token(t) &*& *iter |-> ?it1 &*&
+    match result {
+        Option::Some(v) => 1 <= max_len &*& <T>.own(t, v) &*& IterBound(t, it1, max_len - 1),
+        Option::None => <I>.own(t, it1)
+    };
+@*/
+//@ on_unwind_ens false;
+//@ assume_correct
+{
+    iter.next()
+}
+
+unsafe fn write_iter_step_idx__VeriFast_wrapper<T, A: Allocator>(
+    deque: &mut VecDeque<T, A>,
+    dst_idx: usize,
+    i: usize,
+    element: T,
+    written: &mut usize,
+)
+/*@
+req thread_token(?t) &*&
+    *deque |-> ?d0 &*& VecDeque_raw(t, d0, ?alloc_id, ?buf_ptr, ?cap, ?head, ?len0) &*&
+    *written |-> ?w0 &*& w0 + 1 <= usize::MAX &*&
+    0 <= dst_idx &*& 0 <= i &*& dst_idx + i < cap &*&
+    points_to_at_lft_::<T>(alloc_id.lft, buf_ptr + (dst_idx + i), _);
+@*/
+/*@
+ens thread_token(t) &*&
+    *deque |-> ?d1 &*& VecDeque_raw(t, d1, alloc_id, buf_ptr, cap, head, len0) &*&
+    *written |-> w0 + 1 &*&
+    points_to_at_lft::<T>(alloc_id.lft, buf_ptr + (dst_idx + i), element);
+@*/
+{
     unsafe {
-        deque.write_iter(dst, ByRefSized(iter).take(head_room), written);
+        write_iter_step__VeriFast_wrapper(
+            deque,
+            WrappedIndex::from_arbitrary_number(dst_idx),
+            i,
+            element,
+            written,
+        );
+    }
+}
+
+unsafe fn write_iter_loop__VeriFast_wrapper<T, A: Allocator, I: Iterator<Item = T>>(
+    deque: &mut VecDeque<T, A>,
+    dst: WrappedIndex,
+    mut iter: I,
+    written: &mut usize,
+)
+/*@
+req thread_token(?t) &*&
+    *deque |-> ?d0 &*& VecDeque_raw(t, d0, ?alloc_id, ?buf_ptr, ?cap, ?head, ?len0) &*&
+    *written |-> ?w0 &*&
+    IterBound(t, iter, ?max_len) &*&
+    0 <= dst.0 &*& dst.0 + max_len <= cap &*&
+    w0 + max_len <= usize::MAX &*&
+    array_at_lft_::<T>(alloc_id.lft, buf_ptr + dst.0, max_len, _);
+@*/
+/*@
+ens thread_token(t) &*&
+    *deque |-> ?d1 &*& VecDeque_raw(t, d1, alloc_id, buf_ptr, cap, head, len0) &*&
+    IterExhausted(t, ?k) &*&
+    *written |-> w0 + k &*&
+    0 <= k &*& k <= max_len &*&
+    array_at_lft::<T>(alloc_id.lft, buf_ptr + dst.0, k, ?elems) &*&
+    foreach(elems, own::<T>(t)) &*&
+    array_at_lft_::<T>(alloc_id.lft, buf_ptr + dst.0 + k, max_len - k, _);
+@*/
+{
+    //@ VecDeque_raw_inv2();
+    //@ array_at_lft__inv::<T>();
+    let dst_idx = dst.as_index();
+    let mut i: usize = 0;
+    //@ ptr_add_assoc::<T>(buf_ptr, dst.0, 0);
+    //@ close array_at_lft::<T>(alloc_id.lft, buf_ptr + dst.0, 0, []);
+    //@ close foreach::<T>([], own::<T>(t));
+    loop {
+        /*@
+        inv thread_token(t) &*&
+            0 <= i &*& i <= max_len &*&
+            *deque |-> ?d_cur &*& VecDeque_raw(t, d_cur, alloc_id, buf_ptr, cap, head, len0) &*&
+            *written |-> w0 + i &*&
+            iter |-> ?it_cur &*& IterBound(t, it_cur, max_len - i) &*&
+            array_at_lft::<T>(alloc_id.lft, buf_ptr + dst.0, i, ?es_cur) &*&
+            foreach(es_cur, own::<T>(t)) &*&
+            array_at_lft_::<T>(alloc_id.lft, buf_ptr + dst.0 + i, max_len - i, _);
+        @*/
+        if let Some(element) = unsafe { iter_next_bound__VeriFast_wrapper(&mut iter) } {
+            //@ open array_at_lft_::<T>(alloc_id.lft, buf_ptr + dst.0 + i, max_len - i, _);
+            //@ ptr_add_assoc::<T>(buf_ptr, dst.0, i);
+            unsafe {
+                write_iter_step_idx__VeriFast_wrapper(deque, dst_idx, i, element, written);
+            }
+            //@ array_at_lft_snoc::<T>(alloc_id.lft, buf_ptr + dst.0, i);
+            //@ close own::<T>(t)(element);
+            //@ close foreach::<T>([], own::<T>(t));
+            //@ close foreach::<T>([element], own::<T>(t));
+            //@ foreach_append(es_cur, [element]);
+            //@ ptr_add_assoc::<T>(buf_ptr + dst.0, i, 1);
+            i += 1;
+        } else {
+            //@ close IterExhausted(t, i);
+            break;
+        }
     }
 }
 

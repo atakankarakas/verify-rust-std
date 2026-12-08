@@ -64,7 +64,7 @@ cp verified/vec_deque_mod.rs "$STAGE/verified/vec_deque/mod.rs"
 
 RUSTC_ARGS="--crate-name alloc --edition 2024 --extern safety=$STAGE/libsafety.$SO_EXT"
 
-verifast -verbose 1 -rustc_args "$RUSTC_ARGS" -skip_specless_fns -ignore_unwind_paths -allow_assume "$STAGE/verified/lib.rs" > "$STAGE/vf.log" 2>&1 || { grep -E -A 16 "error(\[E[0-9]+\])?:|0 errors" "$STAGE/vf.log" | tail -n 55; echo "=== VF TAIL ==="; tail -n 15 "$STAGE/vf.log"; exit 1; }
+verifast -verbose 1 -extern_spec std=std_iter_ext.rsspec -rustc_args "$RUSTC_ARGS" -skip_specless_fns -ignore_unwind_paths -allow_assume "$STAGE/verified/lib.rs" > "$STAGE/vf.log" 2>&1 || { grep -E -A 16 "error(\[E[0-9]+\])?:|0 errors" "$STAGE/vf.log" | tail -n 55; echo "=== VF TAIL ==="; tail -n 15 "$STAGE/vf.log"; exit 1; }
 grep -E "Verifying function .*vec_deque|0 errors found" "$STAGE/vf.log" || true
 grep -q "^0 errors found" "$STAGE/vf.log"
 for FN in \
@@ -87,7 +87,8 @@ for FN in \
   "vec_deque::VecDeque::<T, A>::copy_nonoverlapping" \
   "vec_deque::VecDeque::<T, A>::wrap_copy" \
   "vec_deque::VecDeque::<T, A>::copy_slice" \
-  "vec_deque::VecDeque::<T, A>::write_iter" \
+  "vec_deque::write_iter_step__VeriFast_wrapper" \
+  "vec_deque::write_iter_loop__VeriFast_wrapper" \
   "vec_deque::VecDeque::<T, A>::write_iter_wrapping" \
   "vec_deque::VecDeque::<T, A>::handle_capacity_increase" \
   "vec_deque::VecDeque::<T, A>::abort_shrink" \

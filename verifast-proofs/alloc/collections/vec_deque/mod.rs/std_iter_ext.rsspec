@@ -1,0 +1,5 @@
+mod iter {
+    struct Take<I>;
+    struct ByRefSized<'a, I>;
+    struct RepeatWith<F>;
+}
