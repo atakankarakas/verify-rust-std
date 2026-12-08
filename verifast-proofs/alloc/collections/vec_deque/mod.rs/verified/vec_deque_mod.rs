@@ -177,14 +177,12 @@ lem VecDeque_raw_inv2<T, A>()
     ens VecDeque_raw::<T, A>(t, self_, alloc_id, ptr, cap, head, len) &*&
         self_.head.0 == head &*& self_.len == len &*&
         lifetime_inclusion(lft_of_type::<A>(), alloc_id.lft) == true &*&
-        ptr != 0 &*& 0 <= ptr as usize &*& pointer_within_limits(ptr) == true &*&
-        ptr as usize % std::mem::align_of::<T>() == 0 &*&
+        ptr != 0 &*& ptr as usize % std::mem::align_of::<T>() == 0 &*&
         0 <= len &*& len <= cap &*& cap <= usize::MAX &*&
         (if cap == 0 { head == 0 } else { 0 <= head &*& head < cap }) &*&
         if std::mem::size_of::<T>() == 0 { cap == usize::MAX } else { cap <= isize::MAX &*& cap * std::mem::size_of::<T>() <= isize::MAX };
 {
     open VecDeque_raw(t, self_, alloc_id, ptr, cap, head, len);
-    RawVec_offset_valid::<T, A>(0);
     RawVec_offset_valid::<T, A>(cap);
     close VecDeque_raw(t, self_, alloc_id, ptr, cap, head, len);
 }
@@ -1169,9 +1167,10 @@ lem mul_assoc(a: i32, b: i32, c: i32)
 }
 
 lem ptr_add_aligned<T>(p: *T, off: i32)
-    req p as usize % std::mem::align_of::<T>() == 0 &*& 0 <= p as usize &*& 0 <= off;
+    req p as usize % std::mem::align_of::<T>() == 0 &*& pointer_within_limits(p) == true &*& 0 <= off;
     ens (p + off) as usize % std::mem::align_of::<T>() == 0;
 {
+    ptr_provenance_min_addr_limits((p as pointer).provenance);
     size_align::<T>();
     std::alloc::Layout_inv(Layout::new::<T>());
     let al = std::mem::align_of::<T>();
@@ -1915,8 +1914,6 @@ impl<T, A: Allocator> VecDeque<T, A> {
                 if std::mem::size_of::<T>() == 0 {
                     open array_::<u8>((buf_ptr + src.0) as *u8, 0, _);
                     open array_::<u8>((buf_ptr + dst.0) as *u8, 0, _);
-                    ptr_add_aligned::<T>(buf_ptr, src.0);
-                    ptr_add_aligned::<T>(buf_ptr, dst.0);
                     if src.0 == dst.0 {
                         u8s_at_lft__to_array_at_lft_::<T>(buf_ptr + dst.0, len);
                     } else if src.0 + len <= dst.0 || dst.0 + len <= src.0 {
@@ -1931,7 +1928,6 @@ impl<T, A: Allocator> VecDeque<T, A> {
                         u8s_at_lft__to_array_at_lft_::<T>(buf_ptr + dst.0, len);
                     } else {
                         leak array_at_lft_::<T>(alloc_id.lft, buf_ptr + dst.0, src.0 - dst.0, _);
-                        ptr_add_aligned::<T>(buf_ptr, dst.0 + len);
                         close array_at_lft_::<u8>(alloc_id.lft, (buf_ptr + dst.0 + len) as *u8, 0, []);
                         u8s_at_lft__to_array_at_lft_::<T>(buf_ptr + dst.0 + len, src.0 - dst.0);
                         u8s_at_lft__to_array_at_lft_::<T>(buf_ptr + dst.0, len);
@@ -1954,8 +1950,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
                     close_array_at_lft_::<u8>((buf_ptr + src.0) as *u8);
                     array_at_lft__split::<u8>((buf_ptr + src.0) as *u8, d * sz);
                     drop_append(d * sz, bs_l, bs_r);
-                    ptr_add_aligned::<T>(buf_ptr, src.0);
-                    ptr_add_aligned::<T>(buf_ptr, dst.0);
+                    ptr_add_aligned::<T>(buf_ptr + src.0, d);
                     u8s_at_lft__to_array_at_lft_::<T>(buf_ptr + src.0, d);
                     u8s_at_lft__to_array_at_lft_::<T>(buf_ptr + dst.0, len);
                 } else {
@@ -1968,8 +1963,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
                     close_array_at_lft_::<u8>((buf_ptr + dst.0) as *u8);
                     array_at_lft__split::<u8>((buf_ptr + dst.0) as *u8, len * sz);
                     take_append(len * sz, bs_l, bs_r);
-                    ptr_add_aligned::<T>(buf_ptr, dst.0);
-                    ptr_add_aligned::<T>(buf_ptr, dst.0 + len);
+                    ptr_add_aligned::<T>(buf_ptr + dst.0, len);
                     u8s_at_lft__to_array_at_lft_::<T>(buf_ptr + dst.0, len);
                     u8s_at_lft__to_array_at_lft_::<T>(buf_ptr + dst.0 + len, d);
                 }
