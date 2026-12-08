@@ -6732,6 +6732,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
             //@ end_share_VecDeque(self);
             nh
         };
+        //@ let nh_val = new_h.0;
         //@ assert *self |-> ?self_e1;
         /*@
         if std::mem::size_of::<T>() != 0 && 0 < cap {
@@ -6743,10 +6744,10 @@ impl<T, A: Allocator> VecDeque<T, A> {
         self.head = new_h;
         //@ close_points_to(self);
         //@ assert *self |-> ?self_e2;
-        //@ close VecDeque_raw(t, self_e2, alloc_id, buf_ptr, cap, new_h.0, len);
+        //@ close VecDeque_raw(t, self_e2, alloc_id, buf_ptr, cap, nh_val, len);
         //@ VecDeque_raw_inv2();
-        //@ rotate_right_prep::<T>(std::mem::size_of::<T>() == 0, alloc_id.lft, t, buf_ptr, cap, head, new_h.0, len, k);
-        //@ assert RotateRightCtx::<T>(std::mem::size_of::<T>() == 0, alloc_id.lft, t, buf_ptr, cap, head, new_h.0, len, k, ?rr_vs);
+        //@ rotate_right_prep::<T>(std::mem::size_of::<T>() == 0, alloc_id.lft, t, buf_ptr, cap, head, nh_val, len, k);
+        //@ assert RotateRightCtx::<T>(std::mem::size_of::<T>() == 0, alloc_id.lft, t, buf_ptr, cap, head, nh_val, len, k, ?rr_vs);
         // SAFETY: Upheld by caller.
         unsafe {
             self.wrap_copy(
@@ -6758,12 +6759,12 @@ impl<T, A: Allocator> VecDeque<T, A> {
                     //@ open_frac_borrow(k_tw, ref_initialized_(self_ref_tw), 1/2);
                     //@ open [?ftw]ref_initialized_::<VecDeque<T, A>>(self_ref_tw)();
                     let w = self.to_wrapped_index({
-                        //@ open VecDeque_share_(k_tw, t, self, alloc_id, buf_ptr, cap, new_h.0, len);
-                        //@ open_frac_borrow(k_tw, VecDeque_frac_borrow_content(self, new_h.0, len), 1/4);
-                        //@ open [?fltw]VecDeque_frac_borrow_content::<T, A>(self, new_h.0, len)();
+                        //@ open VecDeque_share_(k_tw, t, self, alloc_id, buf_ptr, cap, nh_val, len);
+                        //@ open_frac_borrow(k_tw, VecDeque_frac_borrow_content(self, nh_val, len), 1/4);
+                        //@ open [?fltw]VecDeque_frac_borrow_content::<T, A>(self, nh_val, len)();
                         let l_val = self.len;
-                        //@ close [fltw]VecDeque_frac_borrow_content::<T, A>(self, new_h.0, len)();
-                        //@ close_frac_borrow(fltw, VecDeque_frac_borrow_content(self, new_h.0, len));
+                        //@ close [fltw]VecDeque_frac_borrow_content::<T, A>(self, nh_val, len)();
+                        //@ close_frac_borrow(fltw, VecDeque_frac_borrow_content(self, nh_val, len));
                         l_val
                     });
                     //@ close [ftw]ref_initialized_::<VecDeque<T, A>>(self_ref_tw)();
@@ -6782,7 +6783,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
                 k,
             );
         }
-        //@ rotate_right_finish::<T>(std::mem::size_of::<T>() == 0, alloc_id.lft, t, buf_ptr, cap, head, new_h.0, len, k, rr_vs);
+        //@ rotate_right_finish::<T>(std::mem::size_of::<T>() == 0, alloc_id.lft, t, buf_ptr, cap, head, nh_val, len, k, rr_vs);
     }
 
     /// Binary searches this `VecDeque` for a given element.
