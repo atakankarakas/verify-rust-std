@@ -2507,7 +2507,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
     {
         //@ VecDeque_raw_inv2();
         if cfg!(debug_assertions) { //~allow_dead_code
-            let d1 = src.abs_diff(dst);
+            let da1 = src.abs_diff(dst);
             //@ let k_d1 = begin_lifetime();
             //@ share_VecDeque(k_d1, self);
             //@ let self_ref_d1 = precreate_ref(self);
@@ -2519,8 +2519,8 @@ impl<T, A: Allocator> VecDeque<T, A> {
             //@ close_frac_borrow(fd1, ref_initialized_(self_ref_d1));
             //@ end_lifetime(k_d1);
             //@ end_share_VecDeque(self);
-            let d2 = src.abs_diff(dst);
-            let m = usize_min__VeriFast_wrapper(d1, c1 - d2);
+            let da2 = src.abs_diff(dst);
+            let m = usize_min__VeriFast_wrapper(da1, c1 - da2);
             let lhs = m + len;
             //@ let k_d2 = begin_lifetime();
             //@ share_VecDeque(k_d2, self);
