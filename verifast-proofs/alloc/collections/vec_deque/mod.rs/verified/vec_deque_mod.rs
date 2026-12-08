@@ -835,6 +835,7 @@ lem array_at_lft__pop_last<T>(k: lifetime_t, p: *T, n: usize)
 
 pred RingBuf_back_hole<T>(lft: lifetime_t, t: thread_id_t, ptr: *T, cap: usize, head: usize, len: usize, idx: usize) =
     0 <= len &*& len < cap &*& 0 <= head &*& head < cap &*& 0 <= idx &*& idx < cap &*&
+    pointer_within_limits(ptr) == true &*& pointer_within_limits(ptr + cap) == true &*&
     if std::mem::size_of::<T>() == 0 {
         RingBuf::<T>(lft, t, ptr, cap, head, len)
     } else {
@@ -872,13 +873,16 @@ lem RingBuf_extract_back_slot<T>(lft: lifetime_t, t: thread_id_t, ptr: *T, cap: 
     } else {
         open RingBuf::<T>(lft, t, ptr, cap, head, len);
         if head + len < cap {
+            ptr_add_assoc::<T>(ptr, head + len, cap - head - len);
             open array_at_lft_::<T>(lft, ptr + head + len, cap - head - len, _);
             close RingBuf_back_hole::<T>(lft, t, ptr, cap, head, len, idx);
         } else if head + len == cap {
+            ptr_add_assoc::<T>(ptr, head, cap - head);
             open array_at_lft_::<T>(lft, ptr + cap, 0, _);
             open array_at_lft_::<T>(lft, ptr, head, _);
             close RingBuf_back_hole::<T>(lft, t, ptr, cap, head, len, idx);
         } else {
+            ptr_add_assoc::<T>(ptr, head, cap - head);
             open array_at_lft_::<T>(lft, ptr + (head + len - cap), cap - len, _);
             close RingBuf_back_hole::<T>(lft, t, ptr, cap, head, len, idx);
         }
@@ -958,6 +962,7 @@ lem RingBuf_insert_back_slot<T>(lft: lifetime_t, t: thread_id_t, ptr: *T, cap: u
 
 pred RingBuf_front_hole<T>(lft: lifetime_t, t: thread_id_t, ptr: *T, cap: usize, old_head: usize, new_head: usize, len: usize) =
     0 <= len &*& len < cap &*& 0 <= old_head &*& old_head < cap &*& 0 <= new_head &*& new_head < cap &*&
+    pointer_within_limits(ptr) == true &*& pointer_within_limits(ptr + cap) == true &*&
     if std::mem::size_of::<T>() == 0 {
         RingBuf::<T>(lft, t, ptr, cap, old_head, len)
     } else {
@@ -995,14 +1000,17 @@ lem RingBuf_extract_front_slot<T>(lft: lifetime_t, t: thread_id_t, ptr: *T, cap:
     } else {
         open RingBuf::<T>(lft, t, ptr, cap, old_head, len);
         if old_head == 0 {
+            ptr_add_assoc::<T>(ptr, len, cap - len);
             open array_at_lft_::<T>(lft, ptr, 0, _);
             array_at_lft__pop_last::<T>(lft, ptr + len, cap - len);
             ptr_add_assoc::<T>(ptr, len, cap - len - 1);
             close RingBuf_front_hole::<T>(lft, t, ptr, cap, old_head, new_head, len);
         } else if old_head + len <= cap {
+            ptr_add_assoc::<T>(ptr, old_head + len, cap - old_head - len);
             array_at_lft__pop_last::<T>(lft, ptr, old_head);
             close RingBuf_front_hole::<T>(lft, t, ptr, cap, old_head, new_head, len);
         } else {
+            ptr_add_assoc::<T>(ptr, old_head, cap - old_head);
             array_at_lft__pop_last::<T>(lft, ptr + (old_head + len - cap), cap - len);
             ptr_add_assoc::<T>(ptr, old_head + len - cap, cap - len - 1);
             close RingBuf_front_hole::<T>(lft, t, ptr, cap, old_head, new_head, len);
@@ -1067,6 +1075,7 @@ lem RingBuf_insert_front_slot<T>(lft: lifetime_t, t: thread_id_t, ptr: *T, cap: 
         close RingBuf::<T>(lft, t, ptr, cap, 0, len + 1);
         ZST_RingBuf_rehead::<T>(lft, t, ptr, cap, 0, new_head, len + 1);
     } else if old_head == 0 {
+        ptr_add_assoc::<T>(ptr, len, cap - len - 1);
         ptr_add_assoc::<T>(ptr, cap - 1, 1);
         if len == 0 {
             open array_at_lft::<T>(lft, ptr, 0, _);
@@ -1097,6 +1106,7 @@ lem RingBuf_insert_front_slot<T>(lft: lifetime_t, t: thread_id_t, ptr: *T, cap: 
         close RingBuf::<T>(lft, t, ptr, cap, old_head - 1, len + 1);
     } else {
         assert array_at_lft(lft, ptr + old_head, cap - old_head, ?front);
+        ptr_add_assoc::<T>(ptr, old_head + len - cap, cap - len - 1);
         ptr_add_assoc::<T>(ptr, old_head - 1, 1);
         close array_at_lft::<T>(lft, ptr + (old_head - 1), cap - (old_head - 1), cons(elem, front));
         close own::<T>(t)(elem);
@@ -1224,12 +1234,14 @@ impl<T, A: Allocator> VecDeque<T, A> {
         // SAFETY: Because of the precondition, it's guaranteed that there is space
         // in the logical array after the last element.
         unsafe { self.buffer_write(idx, element) };
+        //@ assert *self |-> ?self_bw;
         //@ open_points_to(self);
         // This can't overflow because `deque.len() < deque.capacity() <= usize::MAX`.
         self.len += 1;
         //@ close_points_to(self);
-        //@ open VecDeque_raw(t, ?self_mid, alloc_id, ptr, cap, head, len);
-        //@ close VecDeque_raw(t, *self, alloc_id, ptr, cap, head, len + 1);
+        //@ assert *self |-> ?self1;
+        //@ open VecDeque_raw(t, self_bw, alloc_id, ptr, cap, head, len);
+        //@ close VecDeque_raw(t, self1, alloc_id, ptr, cap, head, len + 1);
         //@ RingBuf_insert_back_slot::<T>(alloc_id.lft, t, ptr, cap, head, len, idx.0, element);
     }
 
@@ -1268,21 +1280,25 @@ impl<T, A: Allocator> VecDeque<T, A> {
         //@ close_frac_borrow(f, ref_initialized_(self_ref));
         //@ end_lifetime(k);
         //@ end_share_VecDeque(self);
+        //@ assert *self |-> ?self_h0;
         //@ open_points_to(self);
         self.head = new_head;
         //@ close_points_to(self);
-        //@ open VecDeque_raw(t, ?self_h0, alloc_id, ptr, cap, head, len);
-        //@ close VecDeque_raw(t, *self, alloc_id, ptr, cap, new_head.0, len);
+        //@ assert *self |-> ?self_h1;
+        //@ open VecDeque_raw(t, self_h0, alloc_id, ptr, cap, head, len);
+        //@ close VecDeque_raw(t, self_h1, alloc_id, ptr, cap, new_head.0, len);
         //@ RingBuf_extract_front_slot::<T>(alloc_id.lft, t, ptr, cap, head, new_head.0, len);
         // SAFETY: Because of the precondition, it's guaranteed that there is space
         // in the logical array before the first element (where self.head is now).
         unsafe { self.buffer_write(new_head, element) };
+        //@ assert *self |-> ?self_bw;
         //@ open_points_to(self);
         // This can't overflow because `deque.len() < deque.capacity() <= usize::MAX`.
         self.len += 1;
         //@ close_points_to(self);
-        //@ open VecDeque_raw(t, ?self_h1, alloc_id, ptr, cap, new_head.0, len);
-        //@ close VecDeque_raw(t, *self, alloc_id, ptr, cap, new_head.0, len + 1);
+        //@ assert *self |-> ?self1;
+        //@ open VecDeque_raw(t, self_bw, alloc_id, ptr, cap, new_head.0, len);
+        //@ close VecDeque_raw(t, self1, alloc_id, ptr, cap, new_head.0, len + 1);
         //@ RingBuf_insert_front_slot::<T>(alloc_id.lft, t, ptr, cap, head, new_head.0, len, element);
     }
 
