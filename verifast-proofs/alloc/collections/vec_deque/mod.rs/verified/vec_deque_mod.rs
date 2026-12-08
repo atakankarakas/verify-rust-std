@@ -1860,6 +1860,8 @@ impl<T, A: Allocator> VecDeque<T, A> {
                 if std::mem::size_of::<T>() == 0 {
                     array_at_lft__to_u8s_at_lft_::<T>(buf_ptr + src.0, len);
                     assert array_at_lft_::<u8>(alloc_id.lft, (buf_ptr + src.0) as *u8, 0, ?bs_z);
+                    open array_at_lft_::<u8>(alloc_id.lft, (buf_ptr + src.0) as *u8, 0, bs_z);
+                    close array_at_lft_::<u8>(alloc_id.lft, (buf_ptr + src.0) as *u8, 0, []);
                     close array_::<u8>((buf_ptr + src.0) as *u8, 0, []);
                     close array_::<u8>((buf_ptr + dst.0) as *u8, 0, []);
                     close exists::<option<isize>>(none);
@@ -2579,7 +2581,9 @@ impl<T, A: Allocator> VecDeque<T, A> {
                 //@ ptr_add_assoc::<T>(buf_ptr, head, head_len);
                 /*@
                 {
-                    if old_capacity <= new_head.0 {
+                    if new_head.0 == head {
+                        open array_at_lft_::<T>(alloc_id.lft, buf_ptr + old_capacity, 0, _);
+                    } else if old_capacity <= new_head.0 {
                         array_at_lft__split::<T>(buf_ptr + old_capacity, new_head.0 - old_capacity);
                         ptr_add_assoc::<T>(buf_ptr, old_capacity, new_head.0 - old_capacity);
                     }
@@ -2605,11 +2609,13 @@ impl<T, A: Allocator> VecDeque<T, A> {
                 //@ array_at_lft__to_array_at_lft::<T>(buf_ptr + new_head.0, front);
                 /*@
                 {
-                    if old_capacity <= new_head.0 {
-                        array_at_lft__join::<T>(buf_ptr + head);
+                    if new_head.0 != head {
+                        if old_capacity <= new_head.0 {
+                            array_at_lft__join::<T>(buf_ptr + head);
+                        }
+                        ptr_add_assoc::<T>(buf_ptr, tail_len, old_capacity - len);
+                        array_at_lft__join::<T>(buf_ptr + tail_len);
                     }
-                    ptr_add_assoc::<T>(buf_ptr, tail_len, old_capacity - len);
-                    array_at_lft__join::<T>(buf_ptr + tail_len);
                 }
                 @*/
                 //@ assert *self |-> ?self_c1;
@@ -3483,7 +3489,9 @@ impl<T, A: Allocator> VecDeque<T, A> {
             //@ ptr_add_assoc::<T>(buf_ptr, head, head_len);
             /*@
             {
-                if target_cap <= old_head.0 {
+                if old_head.0 == head {
+                    open array_at_lft_::<T>(alloc_id.lft, buf_ptr + target_cap, 0, _);
+                } else if target_cap <= old_head.0 {
                     array_at_lft__split::<T>(buf_ptr + target_cap, old_head.0 - target_cap);
                     ptr_add_assoc::<T>(buf_ptr, target_cap, old_head.0 - target_cap);
                 }
@@ -3507,11 +3515,13 @@ impl<T, A: Allocator> VecDeque<T, A> {
                 //@ array_at_lft__to_array_at_lft::<T>(buf_ptr + old_head.0, front);
                 /*@
                 {
-                    if target_cap <= old_head.0 {
-                        array_at_lft__join::<T>(buf_ptr + head);
+                    if old_head.0 != head {
+                        if target_cap <= old_head.0 {
+                            array_at_lft__join::<T>(buf_ptr + head);
+                        }
+                        ptr_add_assoc::<T>(buf_ptr, tail_len, target_cap - len);
+                        array_at_lft__join::<T>(buf_ptr + tail_len);
                     }
-                    ptr_add_assoc::<T>(buf_ptr, tail_len, target_cap - len);
-                    array_at_lft__join::<T>(buf_ptr + tail_len);
                 }
                 @*/
                 //@ assert *self |-> ?self_c1;
