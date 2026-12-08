@@ -776,6 +776,10 @@ fix wrap_idx(i: usize, cap: usize) -> usize {
     if i >= cap { i - cap } else { i }
 }
 
+fix wrapping_add_usize(a: usize, b: usize) -> usize {
+    if a + b <= usize::MAX { a + b } else { a + b - usize::MAX - 1 }
+}
+
 lem array_at_lft_snoc<T>(k: lifetime_t, p: *T, n: usize)
     req array_at_lft::<T>(k, p, n, ?elems) &*& points_to_at_lft::<T>(k, p + n, ?x) &*& pointer_within_limits(p + n + 1) == true;
     ens array_at_lft::<T>(k, p, n + 1, append(elems, [x]));
@@ -1390,7 +1394,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
     @*/
     /*@
     ens [q]lifetime_token(k) &*&
-        result.0 == wrap_idx(std::num::wrapping_add_usize(idx.0, addend), cap) &*&
+        result.0 == wrap_idx(wrapping_add_usize(idx.0, addend), cap) &*&
         0 <= result.0 &*& result.0 <= usize::MAX;
     @*/
     /*@
@@ -1403,7 +1407,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
     @*/
     {
         //@ VecDeque_share__inv();
-        wrap_index(idx.as_index().wrapping_add(addend), self.capacity())
+        wrap_index(usize_wrapping_add__VeriFast_wrapper(idx.as_index(), addend), self.capacity())
     }
 
     #[inline]
@@ -1414,7 +1418,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
     @*/
     /*@
     ens [q]lifetime_token(k) &*&
-        result.0 == wrap_idx(std::num::wrapping_add_usize(head, idx), cap) &*&
+        result.0 == wrap_idx(wrapping_add_usize(head, idx), cap) &*&
         0 <= result.0 &*& result.0 <= usize::MAX;
     @*/
     /*@
@@ -1446,7 +1450,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
     @*/
     /*@
     ens [q]lifetime_token(k) &*&
-        result.0 == wrap_idx(std::num::wrapping_add_usize(std::num::wrapping_sub_usize(idx.0, subtrahend), cap), cap) &*&
+        result.0 == wrap_idx(wrapping_add_usize(std::num::wrapping_sub_usize(idx.0, subtrahend), cap), cap) &*&
         0 <= result.0 &*& result.0 <= usize::MAX;
     @*/
     /*@
@@ -1460,7 +1464,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
     {
         //@ VecDeque_share__inv();
         wrap_index(
-            idx.as_index().wrapping_sub(subtrahend).wrapping_add(self.capacity()),
+            usize_wrapping_add__VeriFast_wrapper(idx.as_index().wrapping_sub(subtrahend), self.capacity()),
             self.capacity(),
         )
     }
@@ -5583,4 +5587,13 @@ fn usize_abs_diff__VeriFast_wrapper(a: usize, b: usize) -> usize
 //@ assume_correct
 {
     a.abs_diff(b)
+}
+
+fn usize_wrapping_add__VeriFast_wrapper(a: usize, b: usize) -> usize
+//@ req true;
+//@ ens result == wrapping_add_usize(a, b);
+//@ on_unwind_ens false;
+//@ assume_correct
+{
+    a.wrapping_add(b)
 }
