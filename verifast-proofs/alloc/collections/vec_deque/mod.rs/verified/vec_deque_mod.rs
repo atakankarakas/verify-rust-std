@@ -6280,8 +6280,8 @@ impl<T, A: Allocator> VecDeque<T, A> {
             }
         }
         //@ let dst_idx = wrap_idx_fix(head + len, cap);
+        //@ let elems_all = [];
         /*@
-        let elems_all: list<T> = [];
         {
             if std::mem::size_of::<T>() == 0 {
                 close WrapCopySrcDstOpt_::<T>(alloc_id.lft, buf_ptr, cap, head, dst_idx, mid, []);
@@ -6455,8 +6455,8 @@ impl<T, A: Allocator> VecDeque<T, A> {
         //@ close VecDeque_raw(t, self_e2, alloc_id, buf_ptr, cap, new_h.0, len);
         //@ VecDeque_raw_inv2();
         //@ let src_idx = wrap_idx_fix(new_h.0 + len, cap);
+        //@ let elems_all = [];
         /*@
-        let elems_all: list<T> = [];
         {
             if std::mem::size_of::<T>() == 0 {
                 close WrapCopySrcDstOpt_::<T>(alloc_id.lft, buf_ptr, cap, src_idx, new_h.0, k, []);
