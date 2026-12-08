@@ -411,6 +411,345 @@ lem init_ref_VecDeque_<T, A>(l: *VecDeque<T, A>)
     leak VecDeque_share_(k, t, l, alloc_id, ptr, cap, head, len);
 }
 
+lem VecDeque_share__mono<T, A>(k: lifetime_t, k1: lifetime_t, l: *VecDeque<T, A>)
+    req type_interp::<T>() &*& type_interp::<A>() &*& [_]VecDeque_share_::<T, A>(k, ?t, l, ?alloc_id, ?ptr, ?cap, ?head, ?len) &*& lifetime_inclusion(k1, k) == true;
+    ens type_interp::<T>() &*& type_interp::<A>() &*& [_]VecDeque_share_::<T, A>(k1, t, l, alloc_id, ptr, cap, head, len);
+{
+    open VecDeque_share_(k, t, l, alloc_id, ptr, cap, head, len);
+    raw_vec::RawVec_share__mono(k, k1, t, &(*l).buf);
+    frac_borrow_mono(k, k1, VecDeque_frac_borrow_content(l, head, len));
+    close VecDeque_share_(k1, t, l, alloc_id, ptr, cap, head, len);
+    leak VecDeque_share_(k1, t, l, alloc_id, ptr, cap, head, len);
+}
+
+lem VecDeque_sync_<T, A>(t1: thread_id_t)
+    req type_interp::<A>() &*& [_]VecDeque_share_::<T, A>(?k, ?t, ?l, ?alloc_id, ?ptr, ?cap, ?head, ?len) &*& is_Sync(typeid(VecDeque<T, A>)) == true;
+    ens type_interp::<A>() &*& [_]VecDeque_share_(k, t1, l, alloc_id, ptr, cap, head, len);
+{
+    open VecDeque_share_(k, t, l, alloc_id, ptr, cap, head, len);
+    raw_vec::RawVec_sync_(t1);
+    close VecDeque_share_(k, t1, l, alloc_id, ptr, cap, head, len);
+    leak VecDeque_share_(k, t1, l, alloc_id, ptr, cap, head, len);
+}
+
+lem init_ref_VecDeque_m<T, A>(l: *VecDeque<T, A>)
+    req type_interp::<A>() &*& atomic_mask(Nlft) &*& ref_init_perm(l, ?l0) &*& [_]VecDeque_share_(?k, ?t, l0, ?alloc_id, ?ptr, ?cap, ?head, ?len) &*& [?q]lifetime_token(k);
+    ens type_interp::<A>() &*& atomic_mask(Nlft) &*& [q]lifetime_token(k) &*& [_]VecDeque_share_(k, t, l, alloc_id, ptr, cap, head, len) &*& [_]frac_borrow(k, ref_initialized_(l));
+{
+    open VecDeque_share_::<T, A>(k, t, l0, alloc_id, ptr, cap, head, len);
+    open_ref_init_perm_VecDeque(l);
+    raw_vec::init_ref_RawVec_m(&(*l).buf);
+    frac_borrow_sep(k, ref_initialized_(&(*l).buf), VecDeque_frac_borrow_content(l0, head, len));
+    open_frac_borrow_strong__m(k, sep_(ref_initialized_(&(*l).buf), VecDeque_frac_borrow_content(l0, head, len)), q);
+    open [?f]sep_(ref_initialized_(&(*l).buf), VecDeque_frac_borrow_content(l0, head, len))();
+    open [f]ref_initialized_::<RawVec<T, A>>(&(*l).buf)();
+    open [f]VecDeque_frac_borrow_content::<T, A>(l0, head, len)();
+    assert [f](*l0).head |-> ?h;
+    init_ref_readonly(&(*l).head, 1/2);
+    init_ref_readonly(&(*l).len, 1/2);
+    init_ref_padding_VecDeque(l, 1/2);
+    {
+        pred P() = ref_padding_initialized(l);
+        close [1 - f]P();
+        close_ref_initialized_VecDeque(l);
+        open [1 - f]P();
+    }
+    close [f]ref_initialized_::<VecDeque<T, A>>(l)();
+    close scaledp(f, ref_initialized_(l))();
+    close [f/2]VecDeque_frac_borrow_content::<T, A>(l, head, len)();
+    close scaledp(f/2, VecDeque_frac_borrow_content(l, head, len))();
+    close sep_(scaledp(f, ref_initialized_(l)), scaledp(f/2, VecDeque_frac_borrow_content(l, head, len)))();
+    {
+        pred Ctx() =
+            [f/2](*l0).head |-> h &*& ref_readonly_end_token(&(*l).head, &(*l0).head, f/2) &*& [1 - f]ref_initialized(&(*l).head) &*&
+            [f/2](*l0).len |-> len &*& ref_readonly_end_token(&(*l).len, &(*l0).len, f/2) &*& [1 - f]ref_initialized(&(*l).len) &*&
+            [f/2]struct_VecDeque_padding(l0) &*& ref_padding_end_token(l, l0, f/2) &*& [1 - f]ref_padding_initialized(l);
+        close Ctx();
+        produce_lem_ptr_chunk restore_frac_borrow(
+            Ctx,
+            sep_(scaledp(f, ref_initialized_(l)), scaledp(f/2, VecDeque_frac_borrow_content(l, head, len))),
+            f,
+            sep_(ref_initialized_(&(*l).buf), VecDeque_frac_borrow_content(l0, head, len))
+        )() {
+            open Ctx();
+            open sep_(scaledp(f, ref_initialized_(l)), scaledp(f/2, VecDeque_frac_borrow_content(l, head, len)))();
+            open scaledp(f, ref_initialized_(l))();
+            open [f]ref_initialized_::<VecDeque<T, A>>(l)();
+            open scaledp(f/2, VecDeque_frac_borrow_content(l, head, len))();
+            open [f/2]VecDeque_frac_borrow_content::<T, A>(l, head, len)();
+            open_ref_initialized_VecDeque(l);
+            end_ref_readonly(&(*l).head);
+            end_ref_readonly(&(*l).len);
+            end_ref_padding_VecDeque(l);
+            close [f]ref_initialized_::<RawVec<T, A>>(&(*l).buf)();
+            close [f]VecDeque_frac_borrow_content::<T, A>(l0, head, len)();
+            close [f]sep_(ref_initialized_(&(*l).buf), VecDeque_frac_borrow_content(l0, head, len))();
+        } {
+            close_frac_borrow_strong__m();
+        }
+    }
+    full_borrow_into_frac_m(k, sep_(scaledp(f, ref_initialized_(l)), scaledp(f/2, VecDeque_frac_borrow_content(l, head, len))));
+    frac_borrow_split(k, scaledp(f, ref_initialized_(l)), scaledp(f/2, VecDeque_frac_borrow_content(l, head, len)));
+    frac_borrow_implies_scaled(k, f, ref_initialized_(l));
+    frac_borrow_implies_scaled(k, f/2, VecDeque_frac_borrow_content(l, head, len));
+    ref_origin_min_addr((l as pointer).provenance);
+    ref_origin_max_addr((l as pointer).provenance);
+    close VecDeque_share_::<T, A>(k, t, l, alloc_id, ptr, cap, head, len);
+    leak VecDeque_share_(k, t, l, alloc_id, ptr, cap, head, len);
+}
+
+lem array_share_mono<T>(k: lifetime_t, k1: lifetime_t, l: *T)
+    req [_]array_share(k, ?t, l, ?length) &*& type_interp::<T>() &*& lifetime_inclusion(k1, k) == true;
+    ens type_interp::<T>() &*& [_]array_share(k1, t, l, length);
+{
+    open array_share(k, t, l, length);
+    if length != 0 {
+        share_mono(k, k1, t, l);
+        array_share_mono(k, k1, l + 1);
+    }
+    close array_share(k1, t, l, length);
+    leak array_share(k1, t, l, length);
+}
+
+lem array_sync<T>(t1: thread_id_t, l: *T)
+    req [_]array_share::<T>(?k, ?t, l, ?length) &*& type_interp::<T>() &*& is_Sync(typeid(T)) == true;
+    ens type_interp::<T>() &*& [_]array_share(k, t1, l, length);
+{
+    open array_share(k, t, l, length);
+    if length != 0 {
+        Sync::sync::<T>(k, t, t1, l);
+        array_sync(t1, l + 1);
+    }
+    close array_share(k, t1, l, length);
+    leak array_share(k, t1, l, length);
+}
+
+pred_ctor array_at_lft_fbc<T>(k: lifetime_t, t: thread_id_t, p: *T, length: usize)() =
+    array_at_lft(k, p, length, ?elems) &*& foreach(elems, own(t));
+
+lem array_at_lft_share_full<T>(k: lifetime_t, k0: lifetime_t, t: thread_id_t, p: *T, length: usize)
+    req type_interp::<T>() &*& atomic_mask(MaskTop) &*& [?q]lifetime_token(k) &*& full_borrow(k, array_at_lft_fbc(k0, t, p, length)) &*& lifetime_inclusion(k, k0) == true;
+    ens type_interp::<T>() &*& atomic_mask(MaskTop) &*& [q]lifetime_token(k) &*& [_]array_share(k, t, p, length);
+{
+    let n = length;
+    let p1 = p;
+    while true
+        req type_interp::<T>() &*& atomic_mask(MaskTop) &*& [q]lifetime_token(k) &*& full_borrow(k, array_at_lft_fbc(k0, t, p1, n));
+        ens type_interp::<T>() &*& atomic_mask(MaskTop) &*& [q]lifetime_token(k) &*& [_]array_share(k, t, old_p1, old_n);
+        decreases n;
+    {
+        if n == 0 {
+            leak full_borrow(_, _);
+            close array_share(k, t, p1, n);
+            leak array_share(k, t, p1, n);
+            break;
+        }
+        let klong = open_full_borrow_strong_m(k, array_at_lft_fbc(k0, t, p1, n), q);
+        open array_at_lft_fbc::<T>(k0, t, p1, n)();
+        open array_at_lft(k0, p1, n, cons(?v, _));
+        open foreach(_, _);
+        open own::<T>(t)(v);
+        close full_borrow_content_at_lft::<T>(k0, t, p1)();
+        close array_at_lft_fbc::<T>(k0, t, p1 + 1, n - 1)();
+        close sep(full_borrow_content_at_lft::<T>(k0, t, p1), array_at_lft_fbc::<T>(k0, t, p1 + 1, n - 1))();
+        produce_lem_ptr_chunk full_borrow_convert_strong(True, sep(full_borrow_content_at_lft::<T>(k0, t, p1), array_at_lft_fbc::<T>(k0, t, p1 + 1, n - 1)), klong, array_at_lft_fbc(k0, t, p1, n))() {
+            open sep(full_borrow_content_at_lft::<T>(k0, t, p1), array_at_lft_fbc::<T>(k0, t, p1 + 1, n - 1))();
+            open full_borrow_content_at_lft::<T>(k0, t, p1)();
+            open array_at_lft_fbc::<T>(k0, t, p1 + 1, n - 1)();
+            assert points_to_at_lft(k0, p1, ?elem);
+            assert foreach(?elems0, own(t));
+            close own::<T>(t)(elem);
+            close foreach(cons(elem, elems0), own(t));
+            close array_at_lft_fbc::<T>(k0, t, p1, n)();
+        } {
+            close_full_borrow_strong_m(klong, array_at_lft_fbc(k0, t, p1, n), sep(full_borrow_content_at_lft::<T>(k0, t, p1), array_at_lft_fbc::<T>(k0, t, p1 + 1, n - 1)));
+            full_borrow_mono(klong, k, sep(full_borrow_content_at_lft::<T>(k0, t, p1), array_at_lft_fbc::<T>(k0, t, p1 + 1, n - 1)));
+        }
+        full_borrow_split_m(k, full_borrow_content_at_lft::<T>(k0, t, p1), array_at_lft_fbc::<T>(k0, t, p1 + 1, n - 1));
+        p1 = p1 + 1;
+        n = n - 1;
+        recursive_call();
+        full_borrow_at_lft_to_full_borrow(k, k0, t, old_p1);
+        share_full_borrow_m(k, t, old_p1);
+        close array_share(k, t, old_p1, old_n);
+        leak array_share(k, t, old_p1, old_n);
+    }
+}
+
+pred RingBuf_share<T>(k: lifetime_t, t: thread_id_t, ptr: *T, cap: usize, head: usize, len: usize) =
+    if head + len <= cap {
+        [_]array_share::<T>(k, t, ptr + head, len)
+    } else {
+        [_]array_share::<T>(k, t, ptr, head + len - cap) &*&
+        [_]array_share::<T>(k, t, ptr + head, cap - head)
+    };
+
+pred<T, A> <VecDeque<T, A>>.share(k, t, l) =
+    [_]VecDeque_share_(k, t, l, ?alloc_id, ?ptr, ?cap, ?head, ?len) &*&
+    [_]RingBuf_share::<T>(k, t, ptr, cap, head, len);
+
+lem VecDeque_share_full<T, A>(k: lifetime_t, t: thread_id_t, l: *VecDeque<T, A>)
+    req type_interp::<T>() &*& type_interp::<A>() &*& atomic_mask(MaskTop) &*&
+        full_borrow(k, VecDeque_full_borrow_content::<T, A>(t, l)) &*& [?q]lifetime_token(k) &*&
+        ref_origin(l) == l;
+    ens type_interp::<T>() &*& type_interp::<A>() &*& atomic_mask(MaskTop) &*& [_]VecDeque_share::<T, A>(k, t, l) &*& [q]lifetime_token(k);
+{
+    assume(lifetime_inclusion(k, lft_of_type::<T>()) && lifetime_inclusion(k, lft_of_type::<A>()));
+    let klong = open_full_borrow_strong_m(k, VecDeque_full_borrow_content::<T, A>(t, l), q);
+    open VecDeque_full_borrow_content::<T, A>(t, l)();
+    open_points_to(l);
+    open <VecDeque<T, A>>.own(t, ?self_);
+    open VecDeque_raw(t, self_, ?alloc_id, ?ptr, ?cap, ?head, ?len);
+    open RingBuf::<T>(alloc_id.lft, t, ptr, cap, head, len);
+    raw_vec::RawVec_inv();
+    close_points_to(&(*l).buf);
+    raw_vec::close_RawVec_full_borrow_content_::<T, A>(t, &(*l).buf, alloc_id, ptr, cap);
+    close VecDeque_frac_borrow_content::<T, A>(l, head, len)();
+    if head + len <= cap {
+        close array_at_lft_fbc::<T>(alloc_id.lft, t, ptr + head, len)();
+        close sep(VecDeque_frac_borrow_content(l, head, len), array_at_lft_fbc::<T>(alloc_id.lft, t, ptr + head, len))();
+        close sep(raw_vec::RawVec_full_borrow_content_::<T, A>(t, &(*l).buf, alloc_id, ptr, cap), sep(VecDeque_frac_borrow_content(l, head, len), array_at_lft_fbc::<T>(alloc_id.lft, t, ptr + head, len)))();
+        {
+            pred Ctx() = array_at_lft_(alloc_id.lft, ptr, head, _) &*& array_at_lft_(alloc_id.lft, ptr + head + len, cap - head - len, _);
+            close Ctx();
+            produce_lem_ptr_chunk full_borrow_convert_strong(
+                Ctx,
+                sep(raw_vec::RawVec_full_borrow_content_::<T, A>(t, &(*l).buf, alloc_id, ptr, cap), sep(VecDeque_frac_borrow_content(l, head, len), array_at_lft_fbc::<T>(alloc_id.lft, t, ptr + head, len))),
+                klong,
+                VecDeque_full_borrow_content::<T, A>(t, l)
+            )() {
+                open Ctx();
+                open sep(raw_vec::RawVec_full_borrow_content_::<T, A>(t, &(*l).buf, alloc_id, ptr, cap), sep(VecDeque_frac_borrow_content(l, head, len), array_at_lft_fbc::<T>(alloc_id.lft, t, ptr + head, len)))();
+                raw_vec::open_RawVec_full_borrow_content_::<T, A>(t, &(*l).buf, alloc_id, ptr, cap);
+                open sep(VecDeque_frac_borrow_content(l, head, len), array_at_lft_fbc::<T>(alloc_id.lft, t, ptr + head, len))();
+                open VecDeque_frac_borrow_content::<T, A>(l, head, len)();
+                open array_at_lft_fbc::<T>(alloc_id.lft, t, ptr + head, len)();
+                open_points_to(l);
+                let self1 = *l;
+                close VecDeque_raw(t, self1, alloc_id, ptr, cap, head, len);
+                close RingBuf::<T>(alloc_id.lft, t, ptr, cap, head, len);
+                close <VecDeque<T, A>>.own(t, self1);
+                close_points_to(&(*l).buf);
+                close VecDeque_full_borrow_content::<T, A>(t, l)();
+            } {
+                close_full_borrow_strong_m(klong, VecDeque_full_borrow_content::<T, A>(t, l), sep(raw_vec::RawVec_full_borrow_content_::<T, A>(t, &(*l).buf, alloc_id, ptr, cap), sep(VecDeque_frac_borrow_content(l, head, len), array_at_lft_fbc::<T>(alloc_id.lft, t, ptr + head, len))));
+                full_borrow_mono(klong, k, sep(raw_vec::RawVec_full_borrow_content_::<T, A>(t, &(*l).buf, alloc_id, ptr, cap), sep(VecDeque_frac_borrow_content(l, head, len), array_at_lft_fbc::<T>(alloc_id.lft, t, ptr + head, len))));
+            }
+        }
+        full_borrow_split_m(k, raw_vec::RawVec_full_borrow_content_::<T, A>(t, &(*l).buf, alloc_id, ptr, cap), sep(VecDeque_frac_borrow_content(l, head, len), array_at_lft_fbc::<T>(alloc_id.lft, t, ptr + head, len)));
+        full_borrow_split_m(k, VecDeque_frac_borrow_content(l, head, len), array_at_lft_fbc::<T>(alloc_id.lft, t, ptr + head, len));
+        raw_vec::close_RawVec_full_borrow(k, t, &(*l).buf, alloc_id, ptr, cap);
+        raw_vec::RawVec_share_full_(k, &(*l).buf);
+        full_borrow_into_frac_m(k, VecDeque_frac_borrow_content(l, head, len));
+        close VecDeque_share_(k, t, l, alloc_id, ptr, cap, head, len);
+        leak VecDeque_share_(k, t, l, alloc_id, ptr, cap, head, len);
+        lifetime_inclusion_trans(k, lft_of_type::<A>(), alloc_id.lft);
+        array_at_lft_share_full(k, alloc_id.lft, t, ptr + head, len);
+        close RingBuf_share::<T>(k, t, ptr, cap, head, len);
+        leak RingBuf_share::<T>(k, t, ptr, cap, head, len);
+    } else {
+        close array_at_lft_fbc::<T>(alloc_id.lft, t, ptr, head + len - cap)();
+        close array_at_lft_fbc::<T>(alloc_id.lft, t, ptr + head, cap - head)();
+        close sep(array_at_lft_fbc::<T>(alloc_id.lft, t, ptr, head + len - cap), array_at_lft_fbc::<T>(alloc_id.lft, t, ptr + head, cap - head))();
+        close sep(VecDeque_frac_borrow_content(l, head, len), sep(array_at_lft_fbc::<T>(alloc_id.lft, t, ptr, head + len - cap), array_at_lft_fbc::<T>(alloc_id.lft, t, ptr + head, cap - head)))();
+        close sep(raw_vec::RawVec_full_borrow_content_::<T, A>(t, &(*l).buf, alloc_id, ptr, cap), sep(VecDeque_frac_borrow_content(l, head, len), sep(array_at_lft_fbc::<T>(alloc_id.lft, t, ptr, head + len - cap), array_at_lft_fbc::<T>(alloc_id.lft, t, ptr + head, cap - head))))();
+        {
+            pred Ctx() = array_at_lft_(alloc_id.lft, ptr + (head + len - cap), cap - len, _);
+            close Ctx();
+            produce_lem_ptr_chunk full_borrow_convert_strong(
+                Ctx,
+                sep(raw_vec::RawVec_full_borrow_content_::<T, A>(t, &(*l).buf, alloc_id, ptr, cap), sep(VecDeque_frac_borrow_content(l, head, len), sep(array_at_lft_fbc::<T>(alloc_id.lft, t, ptr, head + len - cap), array_at_lft_fbc::<T>(alloc_id.lft, t, ptr + head, cap - head)))),
+                klong,
+                VecDeque_full_borrow_content::<T, A>(t, l)
+            )() {
+                open Ctx();
+                open sep(raw_vec::RawVec_full_borrow_content_::<T, A>(t, &(*l).buf, alloc_id, ptr, cap), sep(VecDeque_frac_borrow_content(l, head, len), sep(array_at_lft_fbc::<T>(alloc_id.lft, t, ptr, head + len - cap), array_at_lft_fbc::<T>(alloc_id.lft, t, ptr + head, cap - head))))();
+                raw_vec::open_RawVec_full_borrow_content_::<T, A>(t, &(*l).buf, alloc_id, ptr, cap);
+                open sep(VecDeque_frac_borrow_content(l, head, len), sep(array_at_lft_fbc::<T>(alloc_id.lft, t, ptr, head + len - cap), array_at_lft_fbc::<T>(alloc_id.lft, t, ptr + head, cap - head)))();
+                open VecDeque_frac_borrow_content::<T, A>(l, head, len)();
+                open sep(array_at_lft_fbc::<T>(alloc_id.lft, t, ptr, head + len - cap), array_at_lft_fbc::<T>(alloc_id.lft, t, ptr + head, cap - head))();
+                open array_at_lft_fbc::<T>(alloc_id.lft, t, ptr, head + len - cap)();
+                open array_at_lft_fbc::<T>(alloc_id.lft, t, ptr + head, cap - head)();
+                open_points_to(l);
+                let self1 = *l;
+                close VecDeque_raw(t, self1, alloc_id, ptr, cap, head, len);
+                close RingBuf::<T>(alloc_id.lft, t, ptr, cap, head, len);
+                close <VecDeque<T, A>>.own(t, self1);
+                close_points_to(&(*l).buf);
+                close VecDeque_full_borrow_content::<T, A>(t, l)();
+            } {
+                close_full_borrow_strong_m(klong, VecDeque_full_borrow_content::<T, A>(t, l), sep(raw_vec::RawVec_full_borrow_content_::<T, A>(t, &(*l).buf, alloc_id, ptr, cap), sep(VecDeque_frac_borrow_content(l, head, len), sep(array_at_lft_fbc::<T>(alloc_id.lft, t, ptr, head + len - cap), array_at_lft_fbc::<T>(alloc_id.lft, t, ptr + head, cap - head)))));
+                full_borrow_mono(klong, k, sep(raw_vec::RawVec_full_borrow_content_::<T, A>(t, &(*l).buf, alloc_id, ptr, cap), sep(VecDeque_frac_borrow_content(l, head, len), sep(array_at_lft_fbc::<T>(alloc_id.lft, t, ptr, head + len - cap), array_at_lft_fbc::<T>(alloc_id.lft, t, ptr + head, cap - head)))));
+            }
+        }
+        full_borrow_split_m(k, raw_vec::RawVec_full_borrow_content_::<T, A>(t, &(*l).buf, alloc_id, ptr, cap), sep(VecDeque_frac_borrow_content(l, head, len), sep(array_at_lft_fbc::<T>(alloc_id.lft, t, ptr, head + len - cap), array_at_lft_fbc::<T>(alloc_id.lft, t, ptr + head, cap - head))));
+        full_borrow_split_m(k, VecDeque_frac_borrow_content(l, head, len), sep(array_at_lft_fbc::<T>(alloc_id.lft, t, ptr, head + len - cap), array_at_lft_fbc::<T>(alloc_id.lft, t, ptr + head, cap - head)));
+        full_borrow_split_m(k, array_at_lft_fbc::<T>(alloc_id.lft, t, ptr, head + len - cap), array_at_lft_fbc::<T>(alloc_id.lft, t, ptr + head, cap - head));
+        raw_vec::close_RawVec_full_borrow(k, t, &(*l).buf, alloc_id, ptr, cap);
+        raw_vec::RawVec_share_full_(k, &(*l).buf);
+        full_borrow_into_frac_m(k, VecDeque_frac_borrow_content(l, head, len));
+        close VecDeque_share_(k, t, l, alloc_id, ptr, cap, head, len);
+        leak VecDeque_share_(k, t, l, alloc_id, ptr, cap, head, len);
+        lifetime_inclusion_trans(k, lft_of_type::<A>(), alloc_id.lft);
+        array_at_lft_share_full(k, alloc_id.lft, t, ptr, head + len - cap);
+        array_at_lft_share_full(k, alloc_id.lft, t, ptr + head, cap - head);
+        close RingBuf_share::<T>(k, t, ptr, cap, head, len);
+        leak RingBuf_share::<T>(k, t, ptr, cap, head, len);
+    }
+    close <VecDeque<T, A>>.share(k, t, l);
+    leak <VecDeque<T, A>>.share(k, t, l);
+}
+
+lem VecDeque_share_mono<T, A>(k: lifetime_t, k1: lifetime_t, t: thread_id_t, l: *VecDeque<T, A>)
+    req type_interp::<T>() &*& type_interp::<A>() &*& lifetime_inclusion(k1, k) == true &*& [_]VecDeque_share::<T, A>(k, t, l);
+    ens type_interp::<T>() &*& type_interp::<A>() &*& [_]VecDeque_share::<T, A>(k1, t, l);
+{
+    open VecDeque_share::<T, A>(k, t, l);
+    assert [_]VecDeque_share_(k, t, l, ?alloc_id, ?ptr, ?cap, ?head, ?len);
+    VecDeque_share__mono::<T, A>(k, k1, l);
+    open RingBuf_share::<T>(k, t, ptr, cap, head, len);
+    if head + len <= cap {
+        array_share_mono(k, k1, ptr + head);
+    } else {
+        array_share_mono(k, k1, ptr);
+        array_share_mono(k, k1, ptr + head);
+    }
+    close RingBuf_share::<T>(k1, t, ptr, cap, head, len);
+    leak RingBuf_share::<T>(k1, t, ptr, cap, head, len);
+    close VecDeque_share::<T, A>(k1, t, l);
+    leak VecDeque_share::<T, A>(k1, t, l);
+}
+
+lem init_ref_VecDeque<T, A>(p: *VecDeque<T, A>)
+    req type_interp::<T>() &*& type_interp::<A>() &*& atomic_mask(Nlft) &*& ref_init_perm(p, ?x) &*& [_]VecDeque_share::<T, A>(?k, ?t, x) &*& [?q]lifetime_token(k);
+    ens type_interp::<T>() &*& type_interp::<A>() &*& atomic_mask(Nlft) &*& [q]lifetime_token(k) &*& [_]VecDeque_share::<T, A>(k, t, p) &*& [_]frac_borrow(k, ref_initialized_(p));
+{
+    open <VecDeque<T, A>>.share(k, t, x);
+    init_ref_VecDeque_m(p);
+    close <VecDeque<T, A>>.share(k, t, p);
+    leak <VecDeque<T, A>>.share(k, t, p);
+}
+
+lem VecDeque_sync<T, A>(t1: thread_id_t)
+    req type_interp::<T>() &*& type_interp::<A>() &*& is_Sync(typeid(VecDeque<T, A>)) == true &*& [_]VecDeque_share::<T, A>(?k, ?t0, ?l);
+    ens type_interp::<T>() &*& type_interp::<A>() &*& [_]VecDeque_share::<T, A>(k, t1, l);
+{
+    open <VecDeque<T, A>>.share(k, t0, l);
+    assert [_]VecDeque_share_(k, t0, l, ?alloc_id, ?ptr, ?cap, ?head, ?len);
+    VecDeque_sync_(t1);
+    open RingBuf_share::<T>(k, t0, ptr, cap, head, len);
+    if head + len <= cap {
+        array_sync(t1, ptr + head);
+    } else {
+        array_sync(t1, ptr);
+        array_sync(t1, ptr + head);
+    }
+    close RingBuf_share::<T>(k, t1, ptr, cap, head, len);
+    leak RingBuf_share::<T>(k, t1, ptr, cap, head, len);
+    close <VecDeque<T, A>>.share(k, t1, l);
+    leak <VecDeque<T, A>>.share(k, t1, l);
+}
+
 @*/
 
 #[stable(feature = "rust1", since = "1.0.0")]
@@ -473,6 +812,12 @@ impl<T, A: Allocator> VecDeque<T, A> {
     fn ptr(&self) -> *mut T
     //@ req [_]VecDeque_share_(?k, ?t, self, ?alloc_id, ?ptr, ?cap, ?head, ?len) &*& [?q]lifetime_token(k);
     //@ ens [q]lifetime_token(k) &*& result == ptr;
+    /*@
+    safety_proof {
+        open <VecDeque<T, A>>.share(?k, _t, self);
+        call();
+    }
+    @*/
     {
         //@ open VecDeque_share_(k, t, self, alloc_id, ptr, cap, head, len);
         //@ let buf_ref = precreate_ref(&(*self).buf);
