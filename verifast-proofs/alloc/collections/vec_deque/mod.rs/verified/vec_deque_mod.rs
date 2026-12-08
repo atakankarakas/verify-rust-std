@@ -2065,6 +2065,7 @@ lem rotate_left_prep<T>(is_zst: bool, lft: lifetime_t, t: thread_id_t, ptr: *T, 
 
 lem rotate_left_finish<T>(is_zst: bool, lft: lifetime_t, t: thread_id_t, ptr: *T, cap: usize, head: usize, new_head: usize, len: usize, mid: usize, vs: list<option<T>>)
     req is_zst == (std::mem::size_of::<T>() == 0) &*&
+        ptr != 0 &*& ptr as usize % std::mem::align_of::<T>() == 0 &*&
         (if is_zst { cap == usize::MAX } else { cap <= isize::MAX }) &*&
         0 <= mid &*& mid * 2 <= len &*& len <= cap &*&
         new_head == wrap_idx(wrapping_add_usize(head, mid), cap) &*&
@@ -2159,6 +2160,7 @@ lem rotate_right_prep<T>(is_zst: bool, lft: lifetime_t, t: thread_id_t, ptr: *T,
 
 lem rotate_right_finish<T>(is_zst: bool, lft: lifetime_t, t: thread_id_t, ptr: *T, cap: usize, head: usize, new_head: usize, len: usize, k: usize, vs: list<option<T>>)
     req is_zst == (std::mem::size_of::<T>() == 0) &*&
+        ptr != 0 &*& ptr as usize % std::mem::align_of::<T>() == 0 &*&
         (if is_zst { cap == usize::MAX } else { cap <= isize::MAX }) &*&
         0 <= k &*& k * 2 <= len &*& len <= cap &*&
         (if cap == 0 { head == 0 &*& new_head == 0 } else { 0 <= head &*& head < cap &*& 0 <= new_head &*& new_head < cap }) &*&
