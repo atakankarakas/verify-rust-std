@@ -4526,26 +4526,6 @@ impl<T: TrivialClone, A: Allocator> SpecExtendFromWithin for VecDeque<T, A> {
 
 use index::{WrappedIndex, wrap_index};
 
-#[inline(always)]
-unsafe fn usize_unchecked_sub__VeriFast_wrapper(a: usize, b: usize) -> usize
-//@ req b <= a;
-//@ ens result == a - b;
-//@ on_unwind_ens false;
-//@ assume_correct
-{
-    unsafe { a.unchecked_sub(b) }
-}
-
-#[inline(always)]
-fn usize_abs_diff__VeriFast_wrapper(a: usize, b: usize) -> usize
-//@ req true;
-//@ ens result == (if a >= b { a - b } else { b - a });
-//@ on_unwind_ens false;
-//@ assume_correct
-{
-    a.abs_diff(b)
-}
-
 // The code is separated into a module to make it harder to construct a BufferIndex without
 // going through wrapping.
 mod index {
@@ -5056,4 +5036,23 @@ mod verify {
             assert!(deque[k] == arr[k]);
         }
     }
+}
+
+
+unsafe fn usize_unchecked_sub__VeriFast_wrapper(a: usize, b: usize) -> usize
+//@ req b <= a;
+//@ ens result == a - b;
+//@ on_unwind_ens false;
+//@ assume_correct
+{
+    unsafe { a.unchecked_sub(b) }
+}
+
+fn usize_abs_diff__VeriFast_wrapper(a: usize, b: usize) -> usize
+//@ req true;
+//@ ens result == (if a >= b { a - b } else { b - a });
+//@ on_unwind_ens false;
+//@ assume_correct
+{
+    a.abs_diff(b)
 }
