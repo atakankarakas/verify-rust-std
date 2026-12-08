@@ -884,8 +884,8 @@ lem RingBuf_insert_back_slot<T>(lft: lifetime_t, t: thread_id_t, ptr: *T, cap: u
             open array_at_lft_::<T>(lft, ptr + cap, 0, _);
             close RingBuf::<T>(lft, t, ptr, cap, head, len + 1);
         } else {
+            assert array_at_lft(lft, ptr, head + len - cap, ?back);
             array_at_lft_snoc::<T>(lft, ptr, head + len - cap);
-            assert foreach(?back, own::<T>(t));
             close own::<T>(t)(elem);
             close foreach([], own::<T>(t));
             close foreach([elem], own::<T>(t));
@@ -896,8 +896,8 @@ lem RingBuf_insert_back_slot<T>(lft: lifetime_t, t: thread_id_t, ptr: *T, cap: u
         }
     } else {
         if head + len < cap {
+            assert array_at_lft(lft, ptr + head, len, ?vs);
             array_at_lft_snoc::<T>(lft, ptr + head, len);
-            assert foreach(?vs, own::<T>(t));
             close own::<T>(t)(elem);
             close foreach([], own::<T>(t));
             close foreach([elem], own::<T>(t));
@@ -911,9 +911,8 @@ lem RingBuf_insert_back_slot<T>(lft: lifetime_t, t: thread_id_t, ptr: *T, cap: u
             close foreach([elem], own::<T>(t));
             close RingBuf::<T>(lft, t, ptr, cap, head, len + 1);
         } else {
+            assert array_at_lft(lft, ptr, head + len - cap, ?back);
             array_at_lft_snoc::<T>(lft, ptr, head + len - cap);
-            assert array_at_lft(lft, ptr, head + len + 1 - cap, ?back1);
-            assert foreach(?back, own::<T>(t));
             close own::<T>(t)(elem);
             close foreach([], own::<T>(t));
             close foreach([elem], own::<T>(t));
