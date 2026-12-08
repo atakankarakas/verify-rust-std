@@ -60,8 +60,6 @@ cp -a "$STAGE/with-directives" "$STAGE/verified"
 cp verified/raw_vec_mod.rs "$STAGE/verified/raw_vec/mod.rs"
 cp verified/vec_deque_mod.rs "$STAGE/verified/collections/vec_deque/mod.rs"
 
-echo "=== VF_ORIG collections/mod.rs ==="
-cat "$VF_ORIG/collections/mod.rs"
 RUSTC_ARGS="--crate-name alloc --edition 2024 --extern safety=$STAGE/libsafety.$SO_EXT"
 
 verifast -verbose 1 -rustc_args "$RUSTC_ARGS" -skip_specless_fns -ignore_unwind_paths -allow_assume "$STAGE/verified/lib.rs" > "$STAGE/vf.log" 2>&1 || { grep -E "error:|Verifying function|0 errors" "$STAGE/vf.log" | tail -n 60; tail -n 30 "$STAGE/vf.log"; exit 1; }
@@ -78,3 +76,4 @@ if ! diff original/vec_deque_mod.rs "$ALLOC_SRC/collections/vec_deque/mod.rs"; t
   echo "::error title=VeriFast proof out of date::original/vec_deque_mod.rs differs from library/alloc/src/collections/vec_deque/mod.rs"
   false
 fi
+python3 sync_raw_vec.py --check

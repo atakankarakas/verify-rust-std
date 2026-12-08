@@ -181,7 +181,7 @@ pred RawVecInner0<A>(self: RawVecInner<A>, elemLayout: Layout, ptr: *u8, capacit
 
 pred<A> <RawVecInner<A>>.own(t, self_) =
     <A>.own(t, self_.alloc) &*&
-    RawVecInner0(self_, ?elemLayout, ?ptr, ?capacity);    
+    RawVecInner0(self_, ?elemLayout, ?ptr, ?capacity);
 
 lem RawVecInner_drop<A>()
     req RawVecInner_own::<A>(?_t, ?_v);
@@ -196,7 +196,15 @@ lem RawVecInner_own_mono<A0, A1>()
     req type_interp::<A0>() &*& type_interp::<A1>() &*& RawVecInner_own::<A0>(?t, ?v) &*& is_subtype_of::<A0, A1>() == true;
     ens type_interp::<A0>() &*& type_interp::<A1>() &*& RawVecInner_own::<A1>(t, RawVecInner::<A1> { ptr: upcast(v.ptr), cap: upcast(v.cap), alloc: upcast(v.alloc) });
 {
-    assume(false); // https://github.com/verifast/verifast/issues/610
+    open RawVecInner_own::<A0>(t, v);
+    open RawVecInner0(v, ?elemLayout, ?ptr, ?capacity);
+    own_mono::<A0, A1>(t, v.alloc);
+    std::ptr::NonNull_upcast::<u8, u8>(v.ptr);
+    // `upcast` on `UsizeNoHighBit` is identity (https://github.com/verifast/verifast/issues/610).
+    assume(upcast::<UsizeNoHighBit, UsizeNoHighBit>(v.cap) == v.cap);
+    let v1 = RawVecInner::<A1> { ptr: upcast(v.ptr), cap: upcast(v.cap), alloc: upcast(v.alloc) };
+    close RawVecInner0::<A1>(v1, elemLayout, ptr, capacity);
+    close RawVecInner_own::<A1>(t, v1);
 }
 
 lem RawVecInner_send<A>(t1: thread_id_t)
@@ -464,7 +472,7 @@ lem init_ref_RawVecInner_<A>(l: *RawVecInner<A>)
     close [f]ref_initialized_::<RawVecInner<A>>(l)();
     close scaledp(f, ref_initialized_(l))();
     close sep_(scaledp(f/2, RawVecInner_frac_borrow_content(l, elemLayout, ptr, capacity)), scaledp(f, ref_initialized_(l)))();
-    
+
     {
         pred Ctx() =
             ref_padding_end_token(l, l0, f/2) &*& [f/2]struct_RawVecInner_padding(l0) &*& [1 - f]ref_padding_initialized(l) &*&
@@ -744,11 +752,33 @@ lem close_RawVec_full_borrow<T, A>(k: lifetime_t, t: thread_id_t, l: *RawVec<T, 
 
 pred<T, A> <RawVec<T, A>>.own(t, self_) = RawVec(t, self_, ?alloc_id, ?ptr, ?capacity) &*& array_at_lft_(alloc_id.lft, ptr, capacity, _);
 
+lem RawVec_mono<T0, T1, A0, A1>(t: thread_id_t, v: RawVec<T0, A0>)
+    req RawVec::<T0, A0>(t, v, ?alloc_id, ?ptr, ?capacity) &*& is_subtype_of::<T0, T1>() == true &*& is_subtype_of::<A0, A1>() == true;
+    ens RawVec::<T1, A1>(t, RawVec::<T1, A1> { inner: upcast(v.inner) }, alloc_id, ptr as *T1, capacity) &*&
+        std::mem::size_of::<T0>() == std::mem::size_of::<T1>() &*& std::mem::align_of::<T0>() == std::mem::align_of::<T1>();
+{
+    open RawVec::<T0, A0>(t, v, alloc_id, ptr, capacity);
+    open RawVecInner::<A0>(t, v.inner, Layout::new::<T0>(), alloc_id, ?ptr_, capacity);
+    std::alloc::Allocator_upcast::<A0, A1>(v.inner.alloc);
+    std::ptr::NonNull_upcast::<u8, u8>(v.inner.ptr);
+    // Rust subtyping preserves type layout and upcasts fields componentwise (verifast#610).
+    assume(std::mem::size_of::<T0>() == std::mem::size_of::<T1>() && std::mem::align_of::<T0>() == std::mem::align_of::<T1>());
+    assume(upcast::<RawVecInner<A0>, RawVecInner<A1>>(v.inner) == RawVecInner::<A1> { ptr: upcast(v.inner.ptr), cap: upcast(v.inner.cap), alloc: upcast(v.inner.alloc) });
+    assume(upcast::<UsizeNoHighBit, UsizeNoHighBit>(v.inner.cap) == v.inner.cap);
+    close RawVecInner::<A1>(t, upcast(v.inner), Layout::new::<T1>(), alloc_id, ptr_, capacity);
+    close RawVec::<T1, A1>(t, RawVec::<T1, A1> { inner: upcast(v.inner) }, alloc_id, ptr as *T1, capacity);
+}
+
 lem RawVec_own_mono<T0, T1, A0, A1>()
     req type_interp::<T0>() &*& type_interp::<T1>() &*& type_interp::<A0>() &*& type_interp::<A1>() &*& RawVec_own::<T0, A0>(?t, ?v) &*& is_subtype_of::<T0, T1>() == true &*& is_subtype_of::<A0, A1>() == true;
     ens type_interp::<T0>() &*& type_interp::<T1>() &*& type_interp::<A0>() &*& type_interp::<A1>() &*& RawVec_own::<T1, A1>(t, RawVec::<T1, A1> { inner: upcast(v.inner) });
 {
-    assume(false); // https://github.com/verifast/verifast/issues/610
+    open RawVec_own::<T0, A0>(t, v);
+    assert RawVec::<T0, A0>(t, v, ?alloc_id, ?ptr, ?capacity);
+    RawVec_mono::<T0, T1, A0, A1>(t, v);
+    array_at_lft__to_u8s_at_lft_::<T0>(ptr, capacity);
+    u8s_at_lft__to_array_at_lft_::<T1>(ptr as *T1, capacity);
+    close RawVec_own::<T1, A1>(t, RawVec::<T1, A1> { inner: upcast(v.inner) });
 }
 
 lem RawVec_send_<T, A>(t1: thread_id_t)
@@ -889,7 +919,7 @@ lem init_ref_RawVec_<T, A>(l: *RawVec<T, A>)
     init_ref_RawVecInner_(&(*l).inner);
     close RawVec_share_(k, t, l, alloc_id, ptr, capacity);
     leak RawVec_share_(k, t, l, alloc_id, ptr, capacity);
-    
+
     let klong = open_frac_borrow_strong(k, ref_initialized_(&(*l).inner), q);
     open [?f]ref_initialized_::<RawVecInner<A>>(&(*l).inner)();
     close_ref_initialized_RawVec(l, f);
@@ -922,7 +952,7 @@ lem init_ref_RawVec_m<T, A>(l: *RawVec<T, A>)
     init_ref_RawVecInner_m(&(*l).inner);
     close RawVec_share_(k, t, l, alloc_id, ptr, capacity);
     leak RawVec_share_(k, t, l, alloc_id, ptr, capacity);
-    
+
     let klong = open_frac_borrow_strong_m(k, ref_initialized_(&(*l).inner), q);
     open [?f]ref_initialized_::<RawVecInner<A>>(&(*l).inner)();
     close_ref_initialized_RawVec(l, f);
@@ -1029,7 +1059,7 @@ lem init_ref_RawVec<T, A>(l: *RawVec<T, A>)
     leak RawVec_share_(k, t, l, alloc_id, ptr, capacity);
     close RawVec_share::<T, A>(k, t, l);
     leak RawVec_share::<T, A>(k, t, l);
-    
+
     let klong = open_frac_borrow_strong_m(k, ref_initialized_(&(*l).inner), q);
     open [?f]ref_initialized_::<RawVecInner<A>>(&(*l).inner)();
     close_ref_initialized_RawVec(l, f);
@@ -1256,7 +1286,7 @@ impl<T, A: Allocator> RawVec<T, A> {
     pub(crate) unsafe fn into_box(mut self, len: usize) -> Box<[MaybeUninit<T>], A>
     {
         //@ RawVec_inv2();
-        
+
         // Sanity-check one half of the safety requirement (we cannot check the other half).
         if cfg!(debug_assertions) { //~allow_dead_code
             //@ let k = begin_lifetime();
@@ -1271,7 +1301,7 @@ impl<T, A: Allocator> RawVec<T, A> {
             //@ end_lifetime(k);
             //@ end_share_RawVec(&self);
             //@ open_points_to(&self);
-            
+
             if !(len <= capacity) {
                 unsafe { core::hint::unreachable_unchecked(); }
             }
@@ -1294,7 +1324,7 @@ impl<T, A: Allocator> RawVec<T, A> {
             //@ close_frac_borrow(f0, ref_initialized_(me_ref0));
             //@ end_lifetime(k0);
             //@ end_share_RawVec(&me);
-            
+
             //@ let me_ref1 = precreate_ref(&me);
             //@ init_ref_readonly(me_ref1, 1/2);
             //@ open_points_to(me_ref1);
@@ -1338,7 +1368,7 @@ impl<T, A: Allocator> RawVec<T, A> {
             alloc_block_in(alloc_id, ptr as *u8, allocLayout)
         };
     @*/
-    //@ ens RawVec(t, result, alloc_id, ptr, ?capacity_) &*& capacity <= capacity_;
+    //@ ens RawVec(t, result, alloc_id, ptr, ?capacity_) &*& capacity <= capacity_ &*& capacity_ == if std::mem::size_of::<T>() == 0 { usize::MAX } else { capacity };
     {
         // SAFETY: Precondition passed to the caller
         unsafe {
@@ -1850,7 +1880,7 @@ const impl<A: [const] Allocator + [const] Destruct> RawVecInner<A> {
                     //@ end_lifetime(k);
                     //@ end_share_RawVecInner(&this);
                     //@ open_points_to(&this);
-                    
+
                     hint::assert_unchecked(!needs_to_grow);
                 }
                 this
@@ -1914,7 +1944,7 @@ const impl<A: [const] Allocator + [const] Destruct> RawVecInner<A> {
     @*/
     {
         //@ std::alloc::Layout_inv(elem_layout);
-        
+
         // We avoid `unwrap_or_else` here because it bloats the amount of
         // LLVM IR generated.
         let layout = match layout_array(capacity, elem_layout) {
@@ -2109,9 +2139,9 @@ const impl<A: [const] Allocator + [const] Destruct> RawVecInner<A> {
         //@ close_frac_borrow(f, ref_initialized_(self_ref));
         //@ end_lifetime(k);
         //@ end_share_RawVecInner0(self);
-        
+
         //@ open_points_to(self);
-        
+
         //@ mul_mono_l(1, elem_layout.size(), cap);
 
         // SAFETY: Precondition passed to caller + `current_memory` does the right thing
@@ -2194,10 +2224,10 @@ const impl<A: [const] Allocator + [const] Destruct> RawVecInner<A> {
     @*/
     {
         //@ std::alloc::Layout_inv(elem_layout);
-        
+
         let new_layout = layout_array(cap, elem_layout)?;
         //@ std::alloc::Layout_repeat_some_size_aligned(elem_layout, cap);
-        
+
         //@ let self_ref = precreate_ref(self);
         //@ init_ref_RawVecInner_(self_ref);
         //@ open_frac_borrow('a, ref_initialized_(self_ref), q/2);
@@ -2206,7 +2236,7 @@ const impl<A: [const] Allocator + [const] Destruct> RawVecInner<A> {
         let current_memory = unsafe { (&*(self as *const RawVecInner<A>)).current_memory(elem_layout) };
         //@ close [f]ref_initialized_::<RawVecInner<A>>(self_ref)();
         //@ close_frac_borrow(f, ref_initialized_(self_ref));
-        
+
         //@ open RawVecInner_share_('a, t, self, elem_layout, alloc_id, ptr0, capacity0);
         //@ std::alloc::Layout_inv(elem_layout);
         /*@
@@ -2219,7 +2249,7 @@ const impl<A: [const] Allocator + [const] Destruct> RawVecInner<A> {
         @*/
         //@ std::alloc::Layout_size_Layout_from_size_align(capacity0 * elem_layout.size(), elem_layout.align());
         //@ std::alloc::Layout_align_Layout_from_size_align(capacity0 * elem_layout.size(), elem_layout.align());
-        
+
         //@ open_frac_borrow('a, RawVecInner_frac_borrow_content(self, elem_layout, ptr0, capacity0), q/2);
         //@ open [?f1]RawVecInner_frac_borrow_content::<A>(self, elem_layout, ptr0, capacity0)();
         //@ let cap0 = (*self).cap;
@@ -2229,7 +2259,7 @@ const impl<A: [const] Allocator + [const] Destruct> RawVecInner<A> {
         //@ mul_mono_l(1, elem_layout.size(), cap0.as_inner());
         //@ mul_mono_l(1, elem_layout.size(), cap);
         //@ mul_mono_l(capacity0, cap, elem_layout.size());
-        
+
         let memory = if let Some((ptr, old_layout)) = current_memory {
             // FIXME(const-hack): switch to `debug_assert_eq`
             // debug_assert!(old_layout.align() == new_layout.align());
@@ -2702,7 +2732,7 @@ impl<A: Allocator> RawVecInner<A> {
         //@ close_frac_borrow(f, ref_initialized_(self_ref));
         //@ end_lifetime(k);
         //@ end_share_RawVecInner(self);
-        
+
         if needs_to_grow {
             // SAFETY: Precondition passed to caller
             unsafe {
@@ -2722,10 +2752,10 @@ impl<A: Allocator> RawVecInner<A> {
             //@ close_frac_borrow(f2, ref_initialized_(self_ref2));
             //@ end_lifetime(k2);
             //@ end_share_RawVecInner(self);
-            
+
             // Inform the optimizer that the reservation has succeeded or wasn't needed
             hint::assert_unchecked(!needs_to_grow2);
-            
+
         }
         Ok(())
     }
@@ -2785,7 +2815,7 @@ impl<A: Allocator> RawVecInner<A> {
         //@ close_frac_borrow(f, ref_initialized_(self_ref));
         //@ end_lifetime(k);
         //@ end_share_RawVecInner(self);
-        
+
         if needs_to_grow {
             // SAFETY: Precondition passed to caller
             unsafe {
@@ -2805,10 +2835,10 @@ impl<A: Allocator> RawVecInner<A> {
             //@ close_frac_borrow(f2, ref_initialized_(self_ref2));
             //@ end_lifetime(k2);
             //@ end_share_RawVecInner(self);
-            
+
             // Inform the optimizer that the reservation has succeeded or wasn't needed
             hint::assert_unchecked(!needs_to_grow2);
-            
+
         }
         Ok(())
     }
@@ -2965,9 +2995,9 @@ impl<A: Allocator> RawVecInner<A> {
         //@ close_frac_borrow(f, ref_initialized_(self_ref));
         //@ end_lifetime(k);
         //@ end_share_RawVecInner0(self);
-        
+
         //@ open_points_to(self);
-        
+
         //@ mul_mono_l(1, elem_layout.size(), cap);
 
         // SAFETY: Precondition passed to caller + `current_memory` does the right thing
@@ -3104,14 +3134,14 @@ impl<A: Allocator> RawVecInner<A> {
         //@ close_frac_borrow(f, ref_initialized_(self_ref));
         //@ end_lifetime(k);
         //@ end_share_RawVecInner(self);
-        
+
         let Some((ptr, layout)) = current_memory else {
             //@ std::alloc::Layout_inv(elem_layout);
             //@ mul_zero(capacity0, elem_layout.size());
             //@ RawVecInner_inv2();
             return Ok(());
         };
-            
+
         //@ open_points_to(self);
 
         //@ open RawVecInner(t, ?self01, elem_layout, alloc_id, ptr0, capacity0);
@@ -3127,7 +3157,7 @@ impl<A: Allocator> RawVecInner<A> {
         @*/
         //@ std::alloc::Layout_size_Layout_from_size_align(capacity0 * elem_layout.size(), elem_layout.align());
         //@ std::alloc::Layout_align_Layout_from_size_align(capacity0 * elem_layout.size(), elem_layout.align());
-        
+
         // If shrinking to 0, deallocate the buffer. We don't reach this point
         // for the T::IS_ZST case since current_memory() will have returned
         // None.
@@ -3231,7 +3261,7 @@ const impl<A: [const] Allocator> RawVecInner<A> {
         //@ close_frac_borrow(f, ref_initialized_(self_ref));
         //@ end_lifetime(k);
         //@ end_share_RawVecInner(self);
-        
+
         //@ open_points_to(self);
         //@ open RawVecInner(t, _, elem_layout, alloc_id, ptr_, capacity);
         if let Some((ptr, layout)) = current_memory {
