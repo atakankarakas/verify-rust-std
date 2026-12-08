@@ -1704,9 +1704,21 @@ impl<T, A: Allocator> VecDeque<T, A> {
         <VecDeque<T, A>>.own(t, result);
     @*/
     {
-        debug_assert!(initialized.start <= initialized.end);
-        debug_assert!(initialized.end <= capacity);
-        debug_assert!(initialized.start == 0 && capacity == 0 || initialized.start < capacity);
+        if cfg!(debug_assertions) { //~allow_dead_code
+            if !(initialized.start <= initialized.end) { //~allow_dead_code
+                core::panicking::panic("assertion failed: initialized.start <= initialized.end"); //~allow_dead_code
+            }
+        }
+        if cfg!(debug_assertions) { //~allow_dead_code
+            if !(initialized.end <= capacity) { //~allow_dead_code
+                core::panicking::panic("assertion failed: initialized.end <= capacity"); //~allow_dead_code
+            }
+        }
+        if cfg!(debug_assertions) { //~allow_dead_code
+            if !(initialized.start == 0 && capacity == 0 || initialized.start < capacity) { //~allow_dead_code
+                core::panicking::panic("assertion failed: initialized.start == 0 && capacity == 0 || initialized.start < capacity"); //~allow_dead_code
+            }
+        }
 
         // SAFETY: Our safety precondition guarantees the range length won't wrap,
         // that the allocation is valid for use in `RawVec` with `alloc`,
@@ -4551,11 +4563,13 @@ mod index {
     }
     @*/
     {
-        debug_assert!(
-            (logical_index == 0 && capacity == 0)
-                || logical_index < capacity
-                || (logical_index - capacity) < capacity
-        );
+        if cfg!(debug_assertions) { //~allow_dead_code
+            assert!(
+                (logical_index == 0 && capacity == 0)
+                    || logical_index < capacity
+                    || (logical_index - capacity) < capacity
+            );
+        }
         if logical_index >= capacity {
             WrappedIndex(logical_index - capacity)
         } else {
@@ -4617,7 +4631,11 @@ mod index {
         //@ req 0 <= self.0 &*& self.0 >= offset &*& self.0 <= usize::MAX;
         //@ ens result.0 == self.0 - offset;
         {
-            debug_assert!(self.0 >= offset);
+            if cfg!(debug_assertions) { //~allow_dead_code
+                if !(self.0 >= offset) { //~allow_dead_code
+                    core::panicking::panic("assertion failed: self.0 >= offset"); //~allow_dead_code
+                }
+            }
             Self(self.0 - offset)
         }
 
