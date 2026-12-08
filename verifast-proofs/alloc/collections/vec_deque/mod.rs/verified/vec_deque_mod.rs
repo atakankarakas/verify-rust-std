@@ -1217,24 +1217,36 @@ impl<T, A: Allocator> VecDeque<T, A> {
     @*/
     {
         //@ VecDeque_raw_inv2();
-        //@ open_points_to(self);
-        let cur_len = self.len;
-        //@ close_points_to(self);
-        //@ let k = begin_lifetime();
-        //@ share_VecDeque(k, self);
-        //@ let self_ref = precreate_ref(self);
-        //@ init_ref_VecDeque_(self_ref);
-        //@ open_frac_borrow(k, ref_initialized_(self_ref), 1/2);
-        //@ open [?f]ref_initialized_::<VecDeque<T, A>>(self_ref)();
-        let idx = self.to_wrapped_index(cur_len);
-        //@ close [f]ref_initialized_::<VecDeque<T, A>>(self_ref)();
-        //@ close_frac_borrow(f, ref_initialized_(self_ref));
-        //@ end_lifetime(k);
-        //@ end_share_VecDeque(self);
-        //@ RingBuf_extract_back_slot::<T>(alloc_id.lft, t, ptr, cap, head, len, idx.0);
         // SAFETY: Because of the precondition, it's guaranteed that there is space
         // in the logical array after the last element.
-        unsafe { self.buffer_write(idx, element) };
+        unsafe {
+            self.buffer_write(
+                {
+                    //@ let k = begin_lifetime();
+                    //@ share_VecDeque(k, self);
+                    //@ let self_ref = precreate_ref(self);
+                    //@ init_ref_VecDeque_(self_ref);
+                    //@ open_frac_borrow(k, ref_initialized_(self_ref), 1/2);
+                    //@ open [?f]ref_initialized_::<VecDeque<T, A>>(self_ref)();
+                    let idx = self.to_wrapped_index({
+                        //@ open VecDeque_share_(k, t, self, alloc_id, ptr, cap, head, len);
+                        //@ open_frac_borrow(k, VecDeque_frac_borrow_content(self, head, len), 1/2);
+                        //@ open [?fl]VecDeque_frac_borrow_content::<T, A>(self, head, len)();
+                        let cur_len = self.len;
+                        //@ close [fl]VecDeque_frac_borrow_content::<T, A>(self, head, len)();
+                        //@ close_frac_borrow(fl, VecDeque_frac_borrow_content(self, head, len));
+                        cur_len
+                    });
+                    //@ close [f]ref_initialized_::<VecDeque<T, A>>(self_ref)();
+                    //@ close_frac_borrow(f, ref_initialized_(self_ref));
+                    //@ end_lifetime(k);
+                    //@ end_share_VecDeque(self);
+                    //@ RingBuf_extract_back_slot::<T>(alloc_id.lft, t, ptr, cap, head, len, idx.0);
+                    idx
+                },
+                element,
+            )
+        };
         //@ assert *self |-> ?self_bw;
         //@ open VecDeque_raw(t, self_bw, alloc_id, ptr, cap, head, len);
         //@ open_points_to(self);
@@ -1243,7 +1255,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
         //@ close_points_to(self);
         //@ assert *self |-> ?self1;
         //@ close VecDeque_raw(t, self1, alloc_id, ptr, cap, head, len + 1);
-        //@ RingBuf_insert_back_slot::<T>(alloc_id.lft, t, ptr, cap, head, len, idx.0, element);
+        //@ RingBuf_insert_back_slot::<T>(alloc_id.lft, t, ptr, cap, head, len, wrap_idx(wrapping_add_usize(head, len), cap), element);
     }
 
     /// Prepends an element to the buffer.
@@ -1267,40 +1279,61 @@ impl<T, A: Allocator> VecDeque<T, A> {
     @*/
     {
         //@ VecDeque_raw_inv2();
-        //@ open_points_to(self);
-        let cur_head = self.head;
-        //@ close_points_to(self);
-        //@ let k = begin_lifetime();
-        //@ share_VecDeque(k, self);
-        //@ let self_ref = precreate_ref(self);
-        //@ init_ref_VecDeque_(self_ref);
-        //@ open_frac_borrow(k, ref_initialized_(self_ref), 1/2);
-        //@ open [?f]ref_initialized_::<VecDeque<T, A>>(self_ref)();
-        let new_head = self.wrap_sub(cur_head, 1);
-        //@ close [f]ref_initialized_::<VecDeque<T, A>>(self_ref)();
-        //@ close_frac_borrow(f, ref_initialized_(self_ref));
-        //@ end_lifetime(k);
-        //@ end_share_VecDeque(self);
-        //@ assert *self |-> ?self_h0;
-        //@ open VecDeque_raw(t, self_h0, alloc_id, ptr, cap, head, len);
-        //@ open_points_to(self);
-        self.head = new_head;
+        self.head = {
+            //@ let k = begin_lifetime();
+            //@ share_VecDeque(k, self);
+            //@ let self_ref = precreate_ref(self);
+            //@ init_ref_VecDeque_(self_ref);
+            //@ open_frac_borrow(k, ref_initialized_(self_ref), 1/2);
+            //@ open [?f]ref_initialized_::<VecDeque<T, A>>(self_ref)();
+            let new_head = self.wrap_sub(
+                {
+                    //@ open VecDeque_share_(k, t, self, alloc_id, ptr, cap, head, len);
+                    //@ open_frac_borrow(k, VecDeque_frac_borrow_content(self, head, len), 1/2);
+                    //@ open [?fh]VecDeque_frac_borrow_content::<T, A>(self, head, len)();
+                    let cur_head = self.head;
+                    //@ close [fh]VecDeque_frac_borrow_content::<T, A>(self, head, len)();
+                    //@ close_frac_borrow(fh, VecDeque_frac_borrow_content(self, head, len));
+                    cur_head
+                },
+                1,
+            );
+            //@ close [f]ref_initialized_::<VecDeque<T, A>>(self_ref)();
+            //@ close_frac_borrow(f, ref_initialized_(self_ref));
+            //@ end_lifetime(k);
+            //@ end_share_VecDeque(self);
+            //@ assert *self |-> ?self_h0;
+            //@ open VecDeque_raw(t, self_h0, alloc_id, ptr, cap, head, len);
+            //@ open_points_to(self);
+            new_head
+        };
         //@ close_points_to(self);
         //@ assert *self |-> ?self_h1;
-        //@ close VecDeque_raw(t, self_h1, alloc_id, ptr, cap, new_head.0, len);
-        //@ RingBuf_extract_front_slot::<T>(alloc_id.lft, t, ptr, cap, head, new_head.0, len);
+        //@ let nh = wrap_idx(wrapping_add_usize(std::num::wrapping_sub_usize(head, 1), cap), cap);
+        //@ close VecDeque_raw(t, self_h1, alloc_id, ptr, cap, nh, len);
+        //@ RingBuf_extract_front_slot::<T>(alloc_id.lft, t, ptr, cap, head, nh, len);
         // SAFETY: Because of the precondition, it's guaranteed that there is space
         // in the logical array before the first element (where self.head is now).
-        unsafe { self.buffer_write(new_head, element) };
+        unsafe {
+            self.buffer_write(
+                {
+                    //@ open_points_to(self);
+                    let h = self.head;
+                    //@ close_points_to(self);
+                    h
+                },
+                element,
+            )
+        };
         //@ assert *self |-> ?self_bw;
-        //@ open VecDeque_raw(t, self_bw, alloc_id, ptr, cap, new_head.0, len);
+        //@ open VecDeque_raw(t, self_bw, alloc_id, ptr, cap, nh, len);
         //@ open_points_to(self);
         // This can't overflow because `deque.len() < deque.capacity() <= usize::MAX`.
         self.len += 1;
         //@ close_points_to(self);
         //@ assert *self |-> ?self1;
-        //@ close VecDeque_raw(t, self1, alloc_id, ptr, cap, new_head.0, len + 1);
-        //@ RingBuf_insert_front_slot::<T>(alloc_id.lft, t, ptr, cap, head, new_head.0, len, element);
+        //@ close VecDeque_raw(t, self1, alloc_id, ptr, cap, nh, len + 1);
+        //@ RingBuf_insert_front_slot::<T>(alloc_id.lft, t, ptr, cap, head, nh, len, element);
     }
 
     /// Moves an element out of the buffer
@@ -1503,17 +1536,22 @@ impl<T, A: Allocator> VecDeque<T, A> {
     @*/
     {
         //@ VecDeque_share__inv();
-        //@ open VecDeque_share_(k, t, self, alloc_id, ptr, cap, head, len);
-        //@ open_frac_borrow(k, VecDeque_frac_borrow_content(self, head, len), q/2);
-        //@ open [?fh]VecDeque_frac_borrow_content::<T, A>(self, head, len)();
-        let h = self.head;
-        //@ close [fh]VecDeque_frac_borrow_content::<T, A>(self, head, len)();
-        //@ close_frac_borrow(fh, VecDeque_frac_borrow_content(self, head, len));
         //@ let self_ref = precreate_ref(self);
         //@ init_ref_VecDeque_(self_ref);
         //@ open_frac_borrow(k, ref_initialized_(self_ref), q/2);
         //@ open [?fc]ref_initialized_::<VecDeque<T, A>>(self_ref)();
-        let r = unsafe { &*(self as *const VecDeque<T, A>) }.wrap_add(h, idx);
+        let r = unsafe { &*(self as *const VecDeque<T, A>) }.wrap_add(
+            {
+                //@ open VecDeque_share_(k, t, self, alloc_id, ptr, cap, head, len);
+                //@ open_frac_borrow(k, VecDeque_frac_borrow_content(self, head, len), q/2);
+                //@ open [?fh]VecDeque_frac_borrow_content::<T, A>(self, head, len)();
+                let h = self.head;
+                //@ close [fh]VecDeque_frac_borrow_content::<T, A>(self, head, len)();
+                //@ close_frac_borrow(fh, VecDeque_frac_borrow_content(self, head, len));
+                h
+            },
+            idx,
+        );
         //@ close [fc]ref_initialized_::<VecDeque<T, A>>(self_ref)();
         //@ close_frac_borrow(fc, ref_initialized_(self_ref));
         r
