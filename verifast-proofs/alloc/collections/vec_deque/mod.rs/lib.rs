@@ -254,6 +254,7 @@ pub mod alloc;
 pub mod borrow;
 pub mod boxed;
 pub mod collections;
+#[stable(feature = "rust1", since = "1.0.0")]
 pub mod vec_deque;
 pub mod fmt;
 pub mod intrinsics;

@@ -32,7 +32,7 @@ stage_tree() {
   for f in "$VF_ORIG/boxed/"*.rs; do
     sed 's/CURRENT_RUSTC_VERSION/1.100.0/g' "$f" > "$dst/boxed/$(basename "$f")"
   done
-  sed -e 's/CURRENT_RUSTC_VERSION/1.100.0/g' -e 's/pub mod vec_deque;/pub use crate::vec_deque;/g' "$VF_ORIG/collections/mod.rs" > "$dst/collections/mod.rs"
+  sed -e 's/CURRENT_RUSTC_VERSION/1.100.0/g' -e 's/pub mod vec_deque;/#[stable(feature = "rust1", since = "1.0.0")] pub use crate::vec_deque;/g' "$VF_ORIG/collections/mod.rs" > "$dst/collections/mod.rs"
   for f in "$ALLOC_SRC/collections/vec_deque/"*.rs; do
     base="$(basename "$f")"
     case "$base" in
