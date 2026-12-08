@@ -2595,10 +2595,10 @@ impl<T, A: Allocator> VecDeque<T, A> {
                 //@ open RingBuf::<T>(alloc_id.lft, t, buf_ptr, old_capacity, head, len);
                 //@ assert array_at_lft::<T>(alloc_id.lft, buf_ptr + head, head_len, ?front);
                 //@ close ParkedArrayAtLft::<T>(alloc_id.lft, buf_ptr + head, head_len, front);
+                //@ close ParkedArrayAtLft_::<T>(alloc_id.lft, buf_ptr + tail_len, old_capacity - len);
                 //@ array_at_lft__split::<T>(buf_ptr + old_capacity, tail_len);
                 //@ ptr_add_assoc::<T>(buf_ptr, old_capacity, tail_len);
                 //@ close ParkedArrayAtLft_::<T>(alloc_id.lft, buf_ptr + old_capacity + tail_len, new_cap - old_capacity - tail_len);
-                //@ close ParkedArrayAtLft_::<T>(alloc_id.lft, buf_ptr + tail_len, old_capacity - len);
                 // ignore-tidy-undocumented-unsafe
                 unsafe {
                     self.copy_nonoverlapping(
@@ -2621,7 +2621,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
                 let new_head = WrappedIndex::from_arbitrary_number(new_capacity - head_len);
                 //@ open RingBuf::<T>(alloc_id.lft, t, buf_ptr, old_capacity, head, len);
                 //@ assert array_at_lft::<T>(alloc_id.lft, buf_ptr + head, head_len, ?front);
-                //@ array_at_lft_to_array_at_lft_::<T>(buf_ptr + head);
+                //@ close ParkedArrayAtLft_::<T>(alloc_id.lft, buf_ptr + tail_len, old_capacity - len);
                 //@ ptr_add_assoc::<T>(buf_ptr, head, head_len);
                 /*@
                 {
@@ -2630,7 +2630,9 @@ impl<T, A: Allocator> VecDeque<T, A> {
                     } else if old_capacity <= new_head.0 {
                         array_at_lft__split::<T>(buf_ptr + old_capacity, new_head.0 - old_capacity);
                         ptr_add_assoc::<T>(buf_ptr, old_capacity, new_head.0 - old_capacity);
+                        close ParkedArrayAtLft_::<T>(alloc_id.lft, buf_ptr + old_capacity, new_head.0 - old_capacity);
                     }
+                    array_at_lft_to_array_at_lft_::<T>(buf_ptr + head);
                     close CopySrcDst_::<T>(alloc_id.lft, buf_ptr, head, new_head.0, head_len, map(some, front));
                 }
                 @*/
@@ -2653,8 +2655,10 @@ impl<T, A: Allocator> VecDeque<T, A> {
                 //@ array_at_lft__to_array_at_lft::<T>(buf_ptr + new_head.0, front);
                 /*@
                 {
+                    open ParkedArrayAtLft_::<T>(alloc_id.lft, buf_ptr + tail_len, old_capacity - len);
                     if new_head.0 != head {
                         if old_capacity <= new_head.0 {
+                            open ParkedArrayAtLft_::<T>(alloc_id.lft, buf_ptr + old_capacity, new_head.0 - old_capacity);
                             array_at_lft__join::<T>(buf_ptr + head);
                         }
                         ptr_add_assoc::<T>(buf_ptr, tail_len, old_capacity - len);
@@ -3530,10 +3534,10 @@ impl<T, A: Allocator> VecDeque<T, A> {
             //@ open RingBuf::<T>(alloc_id.lft, t, buf_ptr, target_cap, head, len);
             //@ assert array_at_lft::<T>(alloc_id.lft, buf_ptr + head, head_len, ?front);
             //@ close ParkedArrayAtLft::<T>(alloc_id.lft, buf_ptr + head, head_len, front);
+            //@ close ParkedArrayAtLft_::<T>(alloc_id.lft, buf_ptr + tail_len, target_cap - len);
             //@ array_at_lft__split::<T>(buf_ptr + target_cap, tail_len);
             //@ ptr_add_assoc::<T>(buf_ptr, target_cap, tail_len);
             //@ close ParkedArrayAtLft_::<T>(alloc_id.lft, buf_ptr + target_cap + tail_len, cap - target_cap - tail_len);
-            //@ close ParkedArrayAtLft_::<T>(alloc_id.lft, buf_ptr + tail_len, target_cap - len);
             // SAFETY: The old tail and the new tail can't overlap because the head slice lies
             // between them. The head slice ends at `target_cap`, so that's where we copy to.
             unsafe {
@@ -3557,7 +3561,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
             // (and therefore hopefully cheaper to copy).
             //@ open RingBuf::<T>(alloc_id.lft, t, buf_ptr, target_cap, head, len);
             //@ assert array_at_lft::<T>(alloc_id.lft, buf_ptr + head, head_len, ?front);
-            //@ array_at_lft_to_array_at_lft_::<T>(buf_ptr + head);
+            //@ close ParkedArrayAtLft_::<T>(alloc_id.lft, buf_ptr + tail_len, target_cap - len);
             //@ ptr_add_assoc::<T>(buf_ptr, head, head_len);
             /*@
             {
@@ -3566,7 +3570,9 @@ impl<T, A: Allocator> VecDeque<T, A> {
                 } else if target_cap <= old_head.0 {
                     array_at_lft__split::<T>(buf_ptr + target_cap, old_head.0 - target_cap);
                     ptr_add_assoc::<T>(buf_ptr, target_cap, old_head.0 - target_cap);
+                    close ParkedArrayAtLft_::<T>(alloc_id.lft, buf_ptr + target_cap, old_head.0 - target_cap);
                 }
+                array_at_lft_to_array_at_lft_::<T>(buf_ptr + head);
                 close CopySrcDst_::<T>(alloc_id.lft, buf_ptr, head, old_head.0, head_len, map(some, front));
             }
             @*/
@@ -3587,8 +3593,10 @@ impl<T, A: Allocator> VecDeque<T, A> {
                 //@ array_at_lft__to_array_at_lft::<T>(buf_ptr + old_head.0, front);
                 /*@
                 {
+                    open ParkedArrayAtLft_::<T>(alloc_id.lft, buf_ptr + tail_len, target_cap - len);
                     if old_head.0 != head {
                         if target_cap <= old_head.0 {
+                            open ParkedArrayAtLft_::<T>(alloc_id.lft, buf_ptr + target_cap, old_head.0 - target_cap);
                             array_at_lft__join::<T>(buf_ptr + head);
                         }
                         ptr_add_assoc::<T>(buf_ptr, tail_len, target_cap - len);
