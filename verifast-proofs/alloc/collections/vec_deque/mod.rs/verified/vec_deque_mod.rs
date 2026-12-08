@@ -1416,7 +1416,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
         //@ open_frac_borrow(k, ref_initialized_(self_ref), q/2);
         //@ open [?fp]ref_initialized_::<VecDeque<T, A>>(self_ref)();
         // SAFETY: Upheld by caller.
-        let p = self.ptr();
+        let p = unsafe { &*(self as *const VecDeque<T, A>) }.ptr();
         //@ close [fp]ref_initialized_::<VecDeque<T, A>>(self_ref)();
         //@ close_frac_borrow(fp, ref_initialized_(self_ref));
         unsafe { p.add(range.start).cast_slice(range.end - range.start) }
@@ -1444,7 +1444,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
         //@ init_ref_VecDeque_(self_ref);
         //@ open_frac_borrow(k, ref_initialized_(self_ref), q/2);
         //@ open [?fc]ref_initialized_::<VecDeque<T, A>>(self_ref)();
-        let c = self.capacity();
+        let c = unsafe { &*(self as *const VecDeque<T, A>) }.capacity();
         //@ close [fc]ref_initialized_::<VecDeque<T, A>>(self_ref)();
         //@ close_frac_borrow(fc, ref_initialized_(self_ref));
         l == c
@@ -1478,7 +1478,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
         //@ init_ref_VecDeque_(self_ref);
         //@ open_frac_borrow(k, ref_initialized_(self_ref), q/2);
         //@ open [?fc]ref_initialized_::<VecDeque<T, A>>(self_ref)();
-        let c = self.capacity();
+        let c = unsafe { &*(self as *const VecDeque<T, A>) }.capacity();
         //@ close [fc]ref_initialized_::<VecDeque<T, A>>(self_ref)();
         //@ close_frac_borrow(fc, ref_initialized_(self_ref));
         wrap_index(s, c)
@@ -1513,7 +1513,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
         //@ init_ref_VecDeque_(self_ref);
         //@ open_frac_borrow(k, ref_initialized_(self_ref), q/2);
         //@ open [?fc]ref_initialized_::<VecDeque<T, A>>(self_ref)();
-        let r = self.wrap_add(h, idx);
+        let r = unsafe { &*(self as *const VecDeque<T, A>) }.wrap_add(h, idx);
         //@ close [fc]ref_initialized_::<VecDeque<T, A>>(self_ref)();
         //@ close_frac_borrow(fc, ref_initialized_(self_ref));
         r
@@ -1547,7 +1547,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
         //@ init_ref_VecDeque_(self_ref1);
         //@ open_frac_borrow(k, ref_initialized_(self_ref1), q/2);
         //@ open [?fc1]ref_initialized_::<VecDeque<T, A>>(self_ref1)();
-        let c1 = self.capacity();
+        let c1 = unsafe { &*(self as *const VecDeque<T, A>) }.capacity();
         //@ close [fc1]ref_initialized_::<VecDeque<T, A>>(self_ref1)();
         //@ close_frac_borrow(fc1, ref_initialized_(self_ref1));
         let s1 = usize_wrapping_add__VeriFast_wrapper(s0, c1);
@@ -1555,7 +1555,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
         //@ init_ref_VecDeque_(self_ref2);
         //@ open_frac_borrow(k, ref_initialized_(self_ref2), q/2);
         //@ open [?fc2]ref_initialized_::<VecDeque<T, A>>(self_ref2)();
-        let c2 = self.capacity();
+        let c2 = unsafe { &*(self as *const VecDeque<T, A>) }.capacity();
         //@ close [fc2]ref_initialized_::<VecDeque<T, A>>(self_ref2)();
         //@ close_frac_borrow(fc2, ref_initialized_(self_ref2));
         wrap_index(s1, c2)
