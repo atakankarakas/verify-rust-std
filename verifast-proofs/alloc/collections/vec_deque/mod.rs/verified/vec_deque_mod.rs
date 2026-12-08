@@ -434,6 +434,14 @@ lem init_ref_VecDeque_<T, A>(l: *VecDeque<T, A>)
     leak VecDeque_share_(k, t, l, alloc_id, ptr, cap, head, len);
 }
 
+lem init_ref_VecDeque_k<T, A>(k: lifetime_t, l: *VecDeque<T, A>)
+    nonghost_callers_only
+    req ref_init_perm(l, ?l0) &*& [_]VecDeque_share_(k, ?t, l0, ?alloc_id, ?ptr, ?cap, ?head, ?len) &*& [?q]lifetime_token(k);
+    ens [q]lifetime_token(k) &*& [_]VecDeque_share_(k, t, l, alloc_id, ptr, cap, head, len) &*& [_]frac_borrow(k, ref_initialized_(l));
+{
+    init_ref_VecDeque_(l);
+}
+
 lem VecDeque_share__mono<T, A>(k: lifetime_t, k1: lifetime_t, l: *VecDeque<T, A>)
     req type_interp::<T>() &*& type_interp::<A>() &*& [_]VecDeque_share_::<T, A>(k, ?t, l, ?alloc_id, ?ptr, ?cap, ?head, ?len) &*& lifetime_inclusion(k1, k) == true;
     ens type_interp::<T>() &*& type_interp::<A>() &*& [_]VecDeque_share_::<T, A>(k1, t, l, alloc_id, ptr, cap, head, len);
@@ -2670,7 +2678,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
                 &self.head,
                 {
                     //@ let self_ref_e1 = precreate_ref(self);
-                    //@ init_ref_VecDeque_(self_ref_e1);
+                    //@ init_ref_VecDeque_k(k_e, self_ref_e1);
                     //@ open_frac_borrow(k_e, ref_initialized_(self_ref_e1), 1/4);
                     //@ open [?fe1]ref_initialized_::<VecDeque<T, A>>(self_ref_e1)();
                     c_e1 = self.capacity();
@@ -2689,7 +2697,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
                 true
             } else {
                 //@ let self_ref_e2 = precreate_ref(self);
-                //@ init_ref_VecDeque_(self_ref_e2);
+                //@ init_ref_VecDeque_k(k_e, self_ref_e2);
                 //@ open_frac_borrow(k_e, ref_initialized_(self_ref_e2), 1/2);
                 //@ open [?fe2]ref_initialized_::<VecDeque<T, A>>(self_ref_e2)();
                 let c_e2 = self.capacity();
