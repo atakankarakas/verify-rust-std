@@ -1435,7 +1435,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
     @*/
     {
         //@ open VecDeque_share_(k, t, self, alloc_id, ptr, cap, head, len);
-        //@ open_frac_borrow(k, VecDeque_frac_borrow_content(self, head, len), q/4);
+        //@ open_frac_borrow(k, VecDeque_frac_borrow_content(self, head, len), q/2);
         //@ open [?fl]VecDeque_frac_borrow_content::<T, A>(self, head, len)();
         let l = self.len;
         //@ close [fl]VecDeque_frac_borrow_content::<T, A>(self, head, len)();
@@ -1504,7 +1504,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
     {
         //@ VecDeque_share__inv();
         //@ open VecDeque_share_(k, t, self, alloc_id, ptr, cap, head, len);
-        //@ open_frac_borrow(k, VecDeque_frac_borrow_content(self, head, len), q/4);
+        //@ open_frac_borrow(k, VecDeque_frac_borrow_content(self, head, len), q/2);
         //@ open [?fh]VecDeque_frac_borrow_content::<T, A>(self, head, len)();
         let h = self.head;
         //@ close [fh]VecDeque_frac_borrow_content::<T, A>(self, head, len)();
