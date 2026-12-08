@@ -1903,7 +1903,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
                 }
             }
             @*/
-            let src_p = p1.add(src.as_index());
+            let src_p: *const T = p1.add(src.as_index());
             //@ let k_p2 = begin_lifetime();
             //@ share_VecDeque(k_p2, self);
             //@ let self_ref_p2 = precreate_ref(self);
@@ -2094,7 +2094,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
         //@ end_share_VecDeque(self);
         // SAFETY: Upheld by caller.
         unsafe {
-            let src_p = p1.add(src.as_index());
+            let src_p: *const T = p1.add(src.as_index());
             //@ let k_p2 = begin_lifetime();
             //@ share_VecDeque(k_p2, self);
             //@ let self_ref_p2 = precreate_ref(self);
