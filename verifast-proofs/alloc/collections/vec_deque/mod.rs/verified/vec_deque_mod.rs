@@ -3352,7 +3352,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
     @*/
     {
         //@ VecDeque_raw_inv2();
-        //@ assert WrapCopySrcDstOpt_::<T>(_, alloc_id.lft, buf_ptr, cap, ?s0, ?d0, len, vs);
+        //@ assert WrapCopySrcDstOpt_::<T>(_, alloc_id.lft, buf_ptr, cap, ?s0, ?d0, ?len_v, vs);
         if cfg!(debug_assertions) { //~allow_dead_code
             let da1 = src.abs_diff(dst);
             //@ let k_d1 = begin_lifetime();
@@ -3387,28 +3387,28 @@ impl<T, A: Allocator> VecDeque<T, A> {
 
         // If T is a ZST, don't do any copying.
         if T::IS_ZST {
-            //@ open WrapCopySrcDstOpt_::<T>(true, alloc_id.lft, buf_ptr, cap, s0, d0, len, vs);
-            //@ close WrapCopyResultOpt_::<T>(true, alloc_id.lft, buf_ptr, cap, s0, d0, len, vs);
+            //@ open WrapCopySrcDstOpt_::<T>(true, alloc_id.lft, buf_ptr, cap, s0, d0, len_v, vs);
+            //@ close WrapCopyResultOpt_::<T>(true, alloc_id.lft, buf_ptr, cap, s0, d0, len_v, vs);
             return;
         }
         let dst_ref = &dst;
         let dst_ptr = &raw const *dst_ref;
         if unsafe { src.eq_wrapped_ptr__VeriFast_wrapper(dst_ptr) } {
-            //@ open WrapCopySrcDstOpt_::<T>(false, alloc_id.lft, buf_ptr, cap, s0, d0, len, vs);
-            //@ open WrapCopySrcDst_::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len, vs);
-            //@ close WrapCopyResult_::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len, vs);
-            //@ close WrapCopyResultOpt_::<T>(false, alloc_id.lft, buf_ptr, cap, s0, d0, len, vs);
+            //@ open WrapCopySrcDstOpt_::<T>(false, alloc_id.lft, buf_ptr, cap, s0, d0, len_v, vs);
+            //@ open WrapCopySrcDst_::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len_v, vs);
+            //@ close WrapCopyResult_::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len_v, vs);
+            //@ close WrapCopyResultOpt_::<T>(false, alloc_id.lft, buf_ptr, cap, s0, d0, len_v, vs);
             return;
         }
         if len == 0 {
-            //@ open WrapCopySrcDstOpt_::<T>(false, alloc_id.lft, buf_ptr, cap, s0, d0, len, vs);
-            //@ open WrapCopySrcDst_::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len, vs);
-            //@ close WrapCopyResult_::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len, vs);
-            //@ close WrapCopyResultOpt_::<T>(false, alloc_id.lft, buf_ptr, cap, s0, d0, len, vs);
+            //@ open WrapCopySrcDstOpt_::<T>(false, alloc_id.lft, buf_ptr, cap, s0, d0, len_v, vs);
+            //@ open WrapCopySrcDst_::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len_v, vs);
+            //@ close WrapCopyResult_::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len_v, vs);
+            //@ close WrapCopyResultOpt_::<T>(false, alloc_id.lft, buf_ptr, cap, s0, d0, len_v, vs);
             return;
         }
 
-        //@ open WrapCopySrcDstOpt_::<T>(false, alloc_id.lft, buf_ptr, cap, s0, d0, len, vs);
+        //@ open WrapCopySrcDstOpt_::<T>(false, alloc_id.lft, buf_ptr, cap, s0, d0, len_v, vs);
         //@ VecDeque_raw_inv2();
         let ws = {
             //@ let k_ws = begin_lifetime();
@@ -3425,7 +3425,9 @@ impl<T, A: Allocator> VecDeque<T, A> {
             w
         };
         //@ wrap_sub_simplify(d0, s0, cap);
-        let dst_after_src = unsafe { ws.lt_usize__VeriFast_wrapper(len) };
+        let len_ref = &len;
+        let len_ptr = &raw const *len_ref;
+        let dst_after_src = unsafe { ws.lt_usize_ptr__VeriFast_wrapper(len_ptr) };
 
         let cap_s = {
             //@ let k_cs = begin_lifetime();
@@ -3463,31 +3465,31 @@ impl<T, A: Allocator> VecDeque<T, A> {
         match (dst_after_src, src_wraps, dst_wraps) {
             (_, false, false) => {
                 // src doesn't wrap, dst doesn't wrap
-                //@ wc_case1_prep::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len);
+                //@ wc_case1_prep::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len_v);
                 // ignore-tidy-undocumented-unsafe
                 unsafe {
                     self.copy(src, dst, len);
                 }
-                //@ wc_case1_finish::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len, vs);
+                //@ wc_case1_finish::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len_v, vs);
             }
             (false, false, true) => {
                 // dst before src, src doesn't wrap, dst wraps
-                //@ wc_case2_prep::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len);
+                //@ wc_case2_prep::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len_v);
                 // ignore-tidy-undocumented-unsafe
                 unsafe {
                     self.copy(src, dst, dst_pre_wrap_len);
-                    //@ wc_case2_mid::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len, vs);
+                    //@ wc_case2_mid::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len_v, vs);
                     self.copy(
                         src.add(dst_pre_wrap_len),
                         WrappedIndex::zero(),
                         len - dst_pre_wrap_len,
                     );
                 }
-                //@ wc_case2_finish::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len, vs);
+                //@ wc_case2_finish::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len_v, vs);
             }
             (true, false, true) => {
                 // src before dst, src doesn't wrap, dst wraps
-                //@ wc_case3_prep::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len);
+                //@ wc_case3_prep::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len_v);
                 // ignore-tidy-undocumented-unsafe
                 unsafe {
                     self.copy(
@@ -3495,34 +3497,34 @@ impl<T, A: Allocator> VecDeque<T, A> {
                         WrappedIndex::zero(),
                         len - dst_pre_wrap_len,
                     );
-                    //@ wc_case3_mid::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len, vs);
+                    //@ wc_case3_mid::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len_v, vs);
                     self.copy(src, dst, dst_pre_wrap_len);
                 }
                 //@ finish_copy_right::<T>(alloc_id.lft, buf_ptr, s0, d0, dst_pre_wrap_len, take(dst_pre_wrap_len, vs));
-                //@ close RingArc_::<T>(alloc_id.lft, buf_ptr, cap, d0, len, vs);
+                //@ close RingArc_::<T>(alloc_id.lft, buf_ptr, cap, d0, len_v, vs);
                 //@ close ParkedRingArc_::<T>(alloc_id.lft, buf_ptr, cap, s0, wrap_sub_fix(d0, s0, cap));
-                //@ close WrapCopyResult_::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len, vs);
-                //@ close WrapCopyResultOpt_::<T>(false, alloc_id.lft, buf_ptr, cap, s0, d0, len, vs);
+                //@ close WrapCopyResult_::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len_v, vs);
+                //@ close WrapCopyResultOpt_::<T>(false, alloc_id.lft, buf_ptr, cap, s0, d0, len_v, vs);
             }
             (false, true, false) => {
                 // dst before src, src wraps, dst doesn't wrap
-                //@ wc_case4_prep::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len);
+                //@ wc_case4_prep::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len_v);
                 // ignore-tidy-undocumented-unsafe
                 unsafe {
                     self.copy(src, dst, src_pre_wrap_len);
-                    //@ wc_case4_mid::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len, vs);
+                    //@ wc_case4_mid::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len_v, vs);
                     self.copy(
                         WrappedIndex::zero(),
                         dst.add(src_pre_wrap_len),
                         len - src_pre_wrap_len,
                     );
                 }
-                //@ wc_case4_finish::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len, vs);
+                //@ wc_case4_finish::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len_v, vs);
             }
             (true, true, false) => {
                 // src before dst, src wraps, dst doesn't wrap
-                //@ wc_case5_prep::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len);
-                //@ assert WcCase5S1::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len, vs, ?c5_vs2);
+                //@ wc_case5_prep::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len_v);
+                //@ assert WcCase5S1::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len_v, vs, ?c5_vs2);
                 // ignore-tidy-undocumented-unsafe
                 unsafe {
                     self.copy(
@@ -3530,11 +3532,11 @@ impl<T, A: Allocator> VecDeque<T, A> {
                         dst.add(src_pre_wrap_len),
                         len - src_pre_wrap_len,
                     );
-                    //@ wc_case5_mid::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len, vs, c5_vs2);
-                    //@ assert WcCase5S2::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len, vs, ?c5_vs1);
+                    //@ wc_case5_mid::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len_v, vs, c5_vs2);
+                    //@ assert WcCase5S2::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len_v, vs, ?c5_vs1);
                     self.copy(src, dst, src_pre_wrap_len);
                 }
-                //@ wc_case5_finish::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len, vs, c5_vs1);
+                //@ wc_case5_finish::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len_v, vs, c5_vs1);
             }
             (false, true, true) => {
                 // dst before src, src wraps, dst wraps
@@ -3544,23 +3546,23 @@ impl<T, A: Allocator> VecDeque<T, A> {
                     }
                 }
                 let delta = dst_pre_wrap_len - src_pre_wrap_len;
-                //@ wc_case6_prep::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len);
-                //@ assert WcCase6S1::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len, vs, ?c6_vs1);
+                //@ wc_case6_prep::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len_v);
+                //@ assert WcCase6S1::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len_v, vs, ?c6_vs1);
                 // ignore-tidy-undocumented-unsafe
                 unsafe {
                     self.copy(src, dst, src_pre_wrap_len);
-                    //@ wc_case6_mid1::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len, vs, c6_vs1);
-                    //@ assert WcCase6S2::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len, vs, ?c6_vs2a);
+                    //@ wc_case6_mid1::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len_v, vs, c6_vs1);
+                    //@ assert WcCase6S2::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len_v, vs, ?c6_vs2a);
                     self.copy(WrappedIndex::zero(), dst.add(src_pre_wrap_len), delta);
-                    //@ wc_case6_mid2::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len, vs, c6_vs2a);
-                    //@ assert WcCase6S3::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len, vs, ?c6_vs2b);
+                    //@ wc_case6_mid2::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len_v, vs, c6_vs2a);
+                    //@ assert WcCase6S3::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len_v, vs, ?c6_vs2b);
                     self.copy(
                         WrappedIndex::from_arbitrary_number(delta),
                         WrappedIndex::zero(),
                         len - dst_pre_wrap_len,
                     );
                 }
-                //@ wc_case6_finish::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len, vs, c6_vs2b);
+                //@ wc_case6_finish::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len_v, vs, c6_vs2b);
             }
             (true, true, true) => {
                 // src before dst, src wraps, dst wraps
@@ -3570,8 +3572,8 @@ impl<T, A: Allocator> VecDeque<T, A> {
                     }
                 }
                 let delta = src_pre_wrap_len - dst_pre_wrap_len;
-                //@ wc_case7_prep::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len);
-                //@ assert WcCase7S1::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len, vs, ?c7_vs2);
+                //@ wc_case7_prep::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len_v);
+                //@ assert WcCase7S1::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len_v, vs, ?c7_vs2);
                 // ignore-tidy-undocumented-unsafe
                 unsafe {
                     self.copy(
@@ -3579,8 +3581,8 @@ impl<T, A: Allocator> VecDeque<T, A> {
                         WrappedIndex::from_arbitrary_number(delta),
                         len - src_pre_wrap_len,
                     );
-                    //@ wc_case7_mid1::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len, vs, c7_vs2);
-                    //@ assert WcCase7S2::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len, vs, ?c7_vs1b);
+                    //@ wc_case7_mid1::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len_v, vs, c7_vs2);
+                    //@ assert WcCase7S2::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len_v, vs, ?c7_vs1b);
                     self.copy(
                         WrappedIndex::from_arbitrary_number({
                             //@ let k_c7 = begin_lifetime();
@@ -3599,11 +3601,11 @@ impl<T, A: Allocator> VecDeque<T, A> {
                         WrappedIndex::zero(),
                         delta,
                     );
-                    //@ wc_case7_mid2::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len, vs, c7_vs1b);
-                    //@ assert WcCase7S3::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len, vs, ?c7_vs1a);
+                    //@ wc_case7_mid2::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len_v, vs, c7_vs1b);
+                    //@ assert WcCase7S3::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len_v, vs, ?c7_vs1a);
                     self.copy(src, dst, dst_pre_wrap_len);
                 }
-                //@ wc_case7_finish::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len, vs, c7_vs1a);
+                //@ wc_case7_finish::<T>(alloc_id.lft, buf_ptr, cap, s0, d0, len_v, vs, c7_vs1a);
             }
         }
     }
@@ -7664,6 +7666,15 @@ mod index {
         //@ assume_correct
         {
             unsafe { core::cmp::PartialEq::eq(self, &*rhs) }
+        }
+
+        pub(super) unsafe fn lt_usize_ptr__VeriFast_wrapper(&self, rhs: *const usize) -> bool
+        //@ req [?f1](*self |-> ?v1) &*& [?f2](*rhs |-> ?v2);
+        //@ ens [f1](*self |-> v1) &*& [f2](*rhs |-> v2) &*& result == (v1.0 < v2);
+        //@ on_unwind_ens false;
+        //@ assume_correct
+        {
+            unsafe { core::cmp::PartialOrd::lt(self, &*rhs) }
         }
     }
 
