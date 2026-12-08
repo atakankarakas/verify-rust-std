@@ -2755,11 +2755,10 @@ impl<T, A: Allocator> VecDeque<T, A> {
                         open CopyResult_::<T>(alloc_id.lft, buf_ptr, src.0, dst.0, dst_pre_wrap_len, take(dst_pre_wrap_len, vs));
                         if cap - dist < len {
                             ParkedArrayAtLft__join::<T>(alloc_id.lft, buf_ptr, src.0, dst_pre_wrap_len);
-                            if n2 <= s2 {
-                                ParkedArrayAtLft__split::<T>(alloc_id.lft, buf_ptr, s2, n2);
-                            }
+                            prep_copy_left::<T>(alloc_id.lft, buf_ptr, s2, 0, n2);
+                        } else {
+                            close CopySrcDst_::<T>(alloc_id.lft, buf_ptr, s2, 0, n2, drop(dst_pre_wrap_len, vs));
                         }
-                        close CopySrcDst_::<T>(alloc_id.lft, buf_ptr, s2, 0, n2, drop(dst_pre_wrap_len, vs));
                     }
                     @*/
                     self.copy(
@@ -2773,16 +2772,14 @@ impl<T, A: Allocator> VecDeque<T, A> {
                     let dist = wrap_sub_fix(dst.0, src.0, cap);
                     let s2 = src.0 + dst_pre_wrap_len;
                     let n2 = len - dst_pre_wrap_len;
-                    open CopyResult_::<T>(alloc_id.lft, buf_ptr, s2, 0, n2, drop(dst_pre_wrap_len, vs));
-                    close RingArc_::<T>(alloc_id.lft, buf_ptr, cap, dst.0, len, vs);
                     if cap - dist >= len {
+                        open CopyResult_::<T>(alloc_id.lft, buf_ptr, s2, 0, n2, drop(dst_pre_wrap_len, vs));
+                        close RingArc_::<T>(alloc_id.lft, buf_ptr, cap, dst.0, len, vs);
                         ParkedArrayAtLft__join::<T>(alloc_id.lft, buf_ptr + src.0, dst_pre_wrap_len, n2);
                         close ParkedRingArc_::<T>(alloc_id.lft, buf_ptr, cap, src.0, len);
                     } else {
-                        if n2 <= s2 {
-                            ptr_add_assoc::<T>(buf_ptr, n2, s2 - n2);
-                            ParkedArrayAtLft__join::<T>(alloc_id.lft, buf_ptr + n2, s2 - n2, n2);
-                        }
+                        finish_copy_left::<T>(alloc_id.lft, buf_ptr, s2, 0, n2, drop(dst_pre_wrap_len, vs));
+                        close RingArc_::<T>(alloc_id.lft, buf_ptr, cap, dst.0, len, vs);
                         close ParkedRingArc_::<T>(alloc_id.lft, buf_ptr, cap, n2, cap - dist);
                     }
                     close WrapCopyResult_::<T>(alloc_id.lft, buf_ptr, cap, src.0, dst.0, len, vs);
@@ -2821,11 +2818,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
                             ptr_add_assoc::<T>(buf_ptr, s2, n2);
                             ParkedArrayAtLft__join::<T>(alloc_id.lft, buf_ptr + s2, n2, cap - (src.0 + len));
                         }
-                        if s2 <= dst.0 {
-                            ParkedArrayAtLft__split::<T>(alloc_id.lft, buf_ptr + s2, dist, dst.0 - s2);
-                            ptr_add_assoc::<T>(buf_ptr, s2, dst.0 - s2);
-                        }
-                        close CopySrcDst_::<T>(alloc_id.lft, buf_ptr, src.0, dst.0, dst_pre_wrap_len, take(dst_pre_wrap_len, vs));
+                        prep_copy_right::<T>(alloc_id.lft, buf_ptr, src.0, dst.0, dst_pre_wrap_len);
                     }
                     @*/
                     self.copy(src, dst, dst_pre_wrap_len);
@@ -2833,12 +2826,8 @@ impl<T, A: Allocator> VecDeque<T, A> {
                 /*@
                 {
                     let dist = wrap_sub_fix(dst.0, src.0, cap);
-                    let s2 = src.0 + dst_pre_wrap_len;
-                    open CopyResult_::<T>(alloc_id.lft, buf_ptr, src.0, dst.0, dst_pre_wrap_len, take(dst_pre_wrap_len, vs));
+                    finish_copy_right::<T>(alloc_id.lft, buf_ptr, src.0, dst.0, dst_pre_wrap_len, take(dst_pre_wrap_len, vs));
                     close RingArc_::<T>(alloc_id.lft, buf_ptr, cap, dst.0, len, vs);
-                    if s2 <= dst.0 {
-                        ParkedArrayAtLft__join::<T>(alloc_id.lft, buf_ptr + src.0, dst_pre_wrap_len, dst.0 - s2);
-                    }
                     close ParkedRingArc_::<T>(alloc_id.lft, buf_ptr, cap, src.0, dist);
                     close WrapCopyResult_::<T>(alloc_id.lft, buf_ptr, cap, src.0, dst.0, len, vs);
                     close WrapCopyResultOpt_::<T>(alloc_id.lft, buf_ptr, cap, src.0, dst.0, len, vs);
@@ -2857,14 +2846,11 @@ impl<T, A: Allocator> VecDeque<T, A> {
                         open ParkedRingArc_::<T>(alloc_id.lft, buf_ptr, cap, dst.0, len);
                         ParkedArrayAtLft__split::<T>(alloc_id.lft, buf_ptr + dst.0, len, src_pre_wrap_len);
                         ptr_add_assoc::<T>(buf_ptr, dst.0, src_pre_wrap_len);
+                        close CopySrcDst_::<T>(alloc_id.lft, buf_ptr, src.0, dst.0, src_pre_wrap_len, vs1);
                     } else {
                         open ParkedRingArc_::<T>(alloc_id.lft, buf_ptr, cap, dst.0, cap - dist);
-                        if dst.0 + src_pre_wrap_len <= src.0 {
-                            ParkedArrayAtLft__split::<T>(alloc_id.lft, buf_ptr + dst.0, cap - dist, src_pre_wrap_len);
-                            ptr_add_assoc::<T>(buf_ptr, dst.0, src_pre_wrap_len);
-                        }
+                        prep_copy_left::<T>(alloc_id.lft, buf_ptr, src.0, dst.0, src_pre_wrap_len);
                     }
-                    close CopySrcDst_::<T>(alloc_id.lft, buf_ptr, src.0, dst.0, src_pre_wrap_len, vs1);
                 }
                 @*/
                 // ignore-tidy-undocumented-unsafe
@@ -2875,16 +2861,12 @@ impl<T, A: Allocator> VecDeque<T, A> {
                         let dist = wrap_sub_fix(dst.0, src.0, cap);
                         let n2 = len - src_pre_wrap_len;
                         let d2 = dst.0 + src_pre_wrap_len;
-                        open CopyResult_::<T>(alloc_id.lft, buf_ptr, src.0, dst.0, src_pre_wrap_len, vs1);
                         if cap - dist < len {
-                            if d2 <= src.0 {
-                                ptr_add_assoc::<T>(buf_ptr, d2, src.0 - d2);
-                                ParkedArrayAtLft__join::<T>(alloc_id.lft, buf_ptr + d2, src.0 - d2, src_pre_wrap_len);
-                            } else {
-                                ptr_add_assoc::<T>(buf_ptr, dst.0, src_pre_wrap_len);
-                            }
+                            finish_copy_left::<T>(alloc_id.lft, buf_ptr, src.0, dst.0, src_pre_wrap_len, vs1);
                             ParkedArrayAtLft__split::<T>(alloc_id.lft, buf_ptr + d2, cap - dist, n2);
                             ptr_add_assoc::<T>(buf_ptr, d2, n2);
+                        } else {
+                            open CopyResult_::<T>(alloc_id.lft, buf_ptr, src.0, dst.0, src_pre_wrap_len, vs1);
                         }
                         close CopySrcDst_::<T>(alloc_id.lft, buf_ptr, 0, d2, n2, vs2);
                     }
@@ -2930,11 +2912,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
                     let n2 = len - src_pre_wrap_len;
                     let d2 = dst.0 + src_pre_wrap_len;
                     open ParkedRingArc_::<T>(alloc_id.lft, buf_ptr, cap, n2, dist);
-                    if n2 <= d2 {
-                        ParkedArrayAtLft__split::<T>(alloc_id.lft, buf_ptr + n2, dist, d2 - n2);
-                        ptr_add_assoc::<T>(buf_ptr, n2, d2 - n2);
-                    }
-                    close CopySrcDst_::<T>(alloc_id.lft, buf_ptr, 0, d2, n2, vs2);
+                    prep_copy_right::<T>(alloc_id.lft, buf_ptr, 0, d2, n2);
                 }
                 @*/
                 // ignore-tidy-undocumented-unsafe
@@ -2948,10 +2926,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
                     {
                         let n2 = len - src_pre_wrap_len;
                         let d2 = dst.0 + src_pre_wrap_len;
-                        open CopyResult_::<T>(alloc_id.lft, buf_ptr, 0, d2, n2, vs2);
-                        if n2 <= d2 {
-                            ParkedArrayAtLft__join::<T>(alloc_id.lft, buf_ptr, n2, d2 - n2);
-                        }
+                        finish_copy_right::<T>(alloc_id.lft, buf_ptr, 0, d2, n2, vs2);
                         ParkedArrayAtLft__split::<T>(alloc_id.lft, buf_ptr, d2, dst.0);
                         close CopySrcDst_::<T>(alloc_id.lft, buf_ptr, src.0, dst.0, src_pre_wrap_len, vs1);
                     }
@@ -2965,6 +2940,9 @@ impl<T, A: Allocator> VecDeque<T, A> {
                     ptr_add_assoc::<T>(buf_ptr, dst.0, src_pre_wrap_len);
                     array_at_lft__join::<T>(buf_ptr + dst.0);
                     close RingArc_::<T>(alloc_id.lft, buf_ptr, cap, dst.0, len, vs);
+                    if dst.0 == 0 {
+                        ParkedArrayAtLft__drop_empty::<T>(alloc_id.lft, buf_ptr);
+                    }
                     close ParkedRingArc_::<T>(alloc_id.lft, buf_ptr, cap, src.0, dist);
                     close WrapCopyResult_::<T>(alloc_id.lft, buf_ptr, cap, src.0, dst.0, len, vs);
                     close WrapCopyResultOpt_::<T>(alloc_id.lft, buf_ptr, cap, src.0, dst.0, len, vs);
