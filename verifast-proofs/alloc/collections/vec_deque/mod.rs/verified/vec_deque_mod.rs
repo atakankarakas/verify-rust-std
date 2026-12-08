@@ -2260,8 +2260,8 @@ impl<T, A: Allocator> VecDeque<T, A> {
         if src.len() <= cap - dst.0 {
             array_at_lft_::<T>(alloc_id.lft, buf_ptr + dst.0, src.len(), _)
         } else {
-            array_at_lft_::<T>(alloc_id.lft, buf_ptr + dst.0, cap - dst.0, _) &*&
-            array_at_lft_::<T>(alloc_id.lft, buf_ptr, src.len() - (cap - dst.0), _)
+            array_at_lft_::<T>(alloc_id.lft, buf_ptr, src.len() - (cap - dst.0), _) &*&
+            array_at_lft_::<T>(alloc_id.lft, buf_ptr + dst.0, cap - dst.0, _)
         };
     @*/
     /*@
