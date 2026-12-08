@@ -3352,9 +3352,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
     @*/
     {
         //@ VecDeque_raw_inv2();
-        //@ assert src |-> ?src_v &*& dst |-> ?dst_v;
-        //@ let s0 = src_v.0;
-        //@ let d0 = dst_v.0;
+        //@ assert WrapCopySrcDstOpt_::<T>(_, alloc_id.lft, buf_ptr, cap, ?s0, ?d0, len, vs);
         if cfg!(debug_assertions) { //~allow_dead_code
             let da1 = src.abs_diff(dst);
             //@ let k_d1 = begin_lifetime();
@@ -7658,8 +7656,8 @@ mod index {
         }
 
         pub(super) unsafe fn eq_wrapped__VeriFast_wrapper(&self, rhs: &WrappedIndex) -> bool
-        //@ req [?f1](*self |-> ?v1) &*& [?f2](*rhs |-> ?v2);
-        //@ ens [f1](*self |-> v1) &*& [f2](*rhs |-> v2) &*& result == (v1.0 == v2.0);
+        //@ req [?f1](*self).0 |-> ?v1 &*& [?f2](*rhs).0 |-> ?v2;
+        //@ ens [f1](*self).0 |-> v1 &*& [f2](*rhs).0 |-> v2 &*& result == (v1 == v2);
         //@ on_unwind_ens false;
         //@ assume_correct
         {
