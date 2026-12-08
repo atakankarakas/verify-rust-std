@@ -96,7 +96,18 @@ for FN in \
 done
 
 refinement-checker --ignore-directives --rustc-args "$RUSTC_ARGS" "$STAGE/original/lib.rs" "$STAGE/with-directives/lib.rs" > "$STAGE/rc1.log" 2>&1 || { tail -n 60 "$STAGE/rc1.log"; exit 1; }
-refinement-checker --rustc-args "$RUSTC_ARGS" "$STAGE/with-directives/lib.rs" "$STAGE/verified/lib.rs" > "$STAGE/rc2.log" 2>&1 || { tail -n 160 "$STAGE/rc2.log"; exit 1; }
+refinement-checker --rustc-args "$RUSTC_ARGS" "$STAGE/with-directives/lib.rs" "$STAGE/verified/lib.rs" > "$STAGE/rc2.log" 2>&1 || { tail -n 15 "$STAGE/rc2.log"; echo "=== RC2 CONTEXT ==="; python3 -c '
+import re, sys
+txt = open(sys.argv[1]).read()
+m = re.search(r"basic block (\d+) in the original version.*basic block (\d+) in the verified version", txt)
+if m:
+    b1, b2 = m.group(1), m.group(2)
+    parts = txt.split("======== Verified version ========")
+    if len(parts) == 2:
+        for label, part, b in [("ORIG", parts[0], b1), ("VERIF", parts[1], b2)]:
+            mm = re.search(rf"(bb_{b}:\n.*?)(?=\nbb_\d+:|\n\}})", part, re.S)
+            if mm: print(f"--- {label} bb_{b} ---\n" + mm.group(1))
+' "$STAGE/rc2.log"; exit 1; }
 
 if ! diff original/vec_deque_mod.rs "$ALLOC_SRC/collections/vec_deque/mod.rs"; then
   echo "::error title=VeriFast proof out of date::original/vec_deque_mod.rs differs from library/alloc/src/collections/vec_deque/mod.rs"

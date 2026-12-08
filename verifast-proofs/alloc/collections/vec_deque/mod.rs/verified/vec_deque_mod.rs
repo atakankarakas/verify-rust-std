@@ -3152,7 +3152,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
             w
         };
         //@ wrap_sub_simplify(dst.0, src.0, cap);
-        let dst_after_src = unsafe { wrapped_index_lt_val__VeriFast_wrapper(ws, len) };
+        let dst_after_src = unsafe { ws.lt_usize__VeriFast_wrapper(len) };
 
         let cap_s = {
             //@ let k_cs = begin_lifetime();
@@ -7861,15 +7861,6 @@ unsafe fn wrapped_index_eq__VeriFast_wrapper(a: WrappedIndex, b: WrappedIndex) -
 //@ assume_correct
 {
     a == b
-}
-
-unsafe fn wrapped_index_lt_val__VeriFast_wrapper(a: WrappedIndex, b: usize) -> bool
-//@ req true;
-//@ ens result == (a.0 < b);
-//@ on_unwind_ens false;
-//@ assume_correct
-{
-    a < b
 }
 
 fn slice_as_ptr__VeriFast_wrapper<T>(s: &[T]) -> *const T
