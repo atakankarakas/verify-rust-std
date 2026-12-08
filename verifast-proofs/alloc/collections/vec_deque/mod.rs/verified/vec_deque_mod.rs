@@ -1823,6 +1823,7 @@ pred WcCase5S2<T>(k: lifetime_t, ptr: *T, cap: usize, src: usize, dst: usize, le
 lem wc_case5_prep<T>(k: lifetime_t, ptr: *T, cap: usize, src: usize, dst: usize, len: usize)
     req std::mem::size_of::<T>() != 0 &*& 0 < cap &*& 0 <= src &*& src < cap &*& 0 <= dst &*& dst < cap &*&
         src != dst &*& 0 < len &*& cap - src < len &*& dst + len <= cap &*& wrap_sub_fix(dst, src, cap) < len &*&
+        wrap_sub_fix(dst, src, cap) + len <= cap &*&
         WrapCopySrcDst_::<T>(k, ptr, cap, src, dst, len, ?vs);
     ens CopySrcDst_::<T>(k, ptr, 0, dst + (cap - src), len - (cap - src), ?vs2) &*&
         WcCase5S1::<T>(k, ptr, cap, src, dst, len, vs, vs2);
@@ -1843,6 +1844,7 @@ lem wc_case5_prep<T>(k: lifetime_t, ptr: *T, cap: usize, src: usize, dst: usize,
 lem wc_case5_mid<T>(k: lifetime_t, ptr: *T, cap: usize, src: usize, dst: usize, len: usize, vs: list<option<T>>, vs2: list<option<T>>)
     req std::mem::size_of::<T>() != 0 &*& 0 < cap &*& 0 <= src &*& src < cap &*& 0 <= dst &*& dst < cap &*&
         src != dst &*& 0 < len &*& cap - src < len &*& dst + len <= cap &*& wrap_sub_fix(dst, src, cap) < len &*&
+        wrap_sub_fix(dst, src, cap) + len <= cap &*&
         CopyResult_::<T>(k, ptr, 0, dst + (cap - src), len - (cap - src), vs2) &*&
         WcCase5S1::<T>(k, ptr, cap, src, dst, len, vs, vs2);
     ens CopySrcDst_::<T>(k, ptr, src, dst, cap - src, ?vs1) &*&
@@ -1862,6 +1864,7 @@ lem wc_case5_mid<T>(k: lifetime_t, ptr: *T, cap: usize, src: usize, dst: usize, 
 lem wc_case5_finish<T>(k: lifetime_t, ptr: *T, cap: usize, src: usize, dst: usize, len: usize, vs: list<option<T>>, vs1: list<option<T>>)
     req std::mem::size_of::<T>() != 0 &*& 0 < cap &*& 0 <= src &*& src < cap &*& 0 <= dst &*& dst < cap &*&
         src != dst &*& 0 < len &*& cap - src < len &*& dst + len <= cap &*& wrap_sub_fix(dst, src, cap) < len &*&
+        wrap_sub_fix(dst, src, cap) + len <= cap &*&
         CopyResult_::<T>(k, ptr, src, dst, cap - src, vs1) &*&
         WcCase5S2::<T>(k, ptr, cap, src, dst, len, vs, vs1);
     ens WrapCopyResultOpt_::<T>(false, k, ptr, cap, src, dst, len, vs);
@@ -1900,7 +1903,7 @@ pred WcCase6S3<T>(k: lifetime_t, ptr: *T, cap: usize, src: usize, dst: usize, le
 lem wc_case6_prep<T>(k: lifetime_t, ptr: *T, cap: usize, src: usize, dst: usize, len: usize)
     req std::mem::size_of::<T>() != 0 &*& 0 < cap &*& 0 <= src &*& src < cap &*& 0 <= dst &*& dst < cap &*&
         src != dst &*& 0 < len &*& cap - src < len &*& cap - dst < len &*& wrap_sub_fix(dst, src, cap) >= len &*&
-        cap - dst > cap - src &*&
+        cap - dst > cap - src &*& (cap - wrap_sub_fix(dst, src, cap)) + len <= cap &*&
         WrapCopySrcDst_::<T>(k, ptr, cap, src, dst, len, ?vs);
     ens CopySrcDst_::<T>(k, ptr, src, dst, cap - src, ?vs1) &*&
         WcCase6S1::<T>(k, ptr, cap, src, dst, len, vs, vs1);
@@ -1921,7 +1924,7 @@ lem wc_case6_prep<T>(k: lifetime_t, ptr: *T, cap: usize, src: usize, dst: usize,
 lem wc_case6_mid1<T>(k: lifetime_t, ptr: *T, cap: usize, src: usize, dst: usize, len: usize, vs: list<option<T>>, vs1: list<option<T>>)
     req std::mem::size_of::<T>() != 0 &*& 0 < cap &*& 0 <= src &*& src < cap &*& 0 <= dst &*& dst < cap &*&
         src != dst &*& 0 < len &*& cap - src < len &*& cap - dst < len &*& wrap_sub_fix(dst, src, cap) >= len &*&
-        cap - dst > cap - src &*&
+        cap - dst > cap - src &*& (cap - wrap_sub_fix(dst, src, cap)) + len <= cap &*&
         CopyResult_::<T>(k, ptr, src, dst, cap - src, vs1) &*&
         WcCase6S1::<T>(k, ptr, cap, src, dst, len, vs, vs1);
     ens CopySrcDst_::<T>(k, ptr, 0, dst + (cap - src), (cap - dst) - (cap - src), ?vs2a) &*&
@@ -1940,7 +1943,7 @@ lem wc_case6_mid1<T>(k: lifetime_t, ptr: *T, cap: usize, src: usize, dst: usize,
 lem wc_case6_mid2<T>(k: lifetime_t, ptr: *T, cap: usize, src: usize, dst: usize, len: usize, vs: list<option<T>>, vs2a: list<option<T>>)
     req std::mem::size_of::<T>() != 0 &*& 0 < cap &*& 0 <= src &*& src < cap &*& 0 <= dst &*& dst < cap &*&
         src != dst &*& 0 < len &*& cap - src < len &*& cap - dst < len &*& wrap_sub_fix(dst, src, cap) >= len &*&
-        cap - dst > cap - src &*&
+        cap - dst > cap - src &*& (cap - wrap_sub_fix(dst, src, cap)) + len <= cap &*&
         CopyResult_::<T>(k, ptr, 0, dst + (cap - src), (cap - dst) - (cap - src), vs2a) &*&
         WcCase6S2::<T>(k, ptr, cap, src, dst, len, vs, vs2a);
     ens CopySrcDst_::<T>(k, ptr, (cap - dst) - (cap - src), 0, len - (cap - dst), ?vs2b) &*&
@@ -1963,7 +1966,7 @@ lem wc_case6_mid2<T>(k: lifetime_t, ptr: *T, cap: usize, src: usize, dst: usize,
 lem wc_case6_finish<T>(k: lifetime_t, ptr: *T, cap: usize, src: usize, dst: usize, len: usize, vs: list<option<T>>, vs2b: list<option<T>>)
     req std::mem::size_of::<T>() != 0 &*& 0 < cap &*& 0 <= src &*& src < cap &*& 0 <= dst &*& dst < cap &*&
         src != dst &*& 0 < len &*& cap - src < len &*& cap - dst < len &*& wrap_sub_fix(dst, src, cap) >= len &*&
-        cap - dst > cap - src &*&
+        cap - dst > cap - src &*& (cap - wrap_sub_fix(dst, src, cap)) + len <= cap &*&
         CopyResult_::<T>(k, ptr, (cap - dst) - (cap - src), 0, len - (cap - dst), vs2b) &*&
         WcCase6S3::<T>(k, ptr, cap, src, dst, len, vs, vs2b);
     ens WrapCopyResultOpt_::<T>(false, k, ptr, cap, src, dst, len, vs);
@@ -1998,7 +2001,7 @@ pred WcCase7S3<T>(k: lifetime_t, ptr: *T, cap: usize, src: usize, dst: usize, le
 lem wc_case7_prep<T>(k: lifetime_t, ptr: *T, cap: usize, src: usize, dst: usize, len: usize)
     req std::mem::size_of::<T>() != 0 &*& 0 < cap &*& 0 <= src &*& src < cap &*& 0 <= dst &*& dst < cap &*&
         src != dst &*& 0 < len &*& cap - src < len &*& cap - dst < len &*& wrap_sub_fix(dst, src, cap) < len &*&
-        cap - src > cap - dst &*&
+        cap - src > cap - dst &*& wrap_sub_fix(dst, src, cap) + len <= cap &*&
         WrapCopySrcDst_::<T>(k, ptr, cap, src, dst, len, ?vs);
     ens CopySrcDst_::<T>(k, ptr, 0, (cap - src) - (cap - dst), len - (cap - src), ?vs2) &*&
         WcCase7S1::<T>(k, ptr, cap, src, dst, len, vs, vs2);
@@ -2020,7 +2023,7 @@ lem wc_case7_prep<T>(k: lifetime_t, ptr: *T, cap: usize, src: usize, dst: usize,
 lem wc_case7_mid1<T>(k: lifetime_t, ptr: *T, cap: usize, src: usize, dst: usize, len: usize, vs: list<option<T>>, vs2: list<option<T>>)
     req std::mem::size_of::<T>() != 0 &*& 0 < cap &*& 0 <= src &*& src < cap &*& 0 <= dst &*& dst < cap &*&
         src != dst &*& 0 < len &*& cap - src < len &*& cap - dst < len &*& wrap_sub_fix(dst, src, cap) < len &*&
-        cap - src > cap - dst &*&
+        cap - src > cap - dst &*& wrap_sub_fix(dst, src, cap) + len <= cap &*&
         CopyResult_::<T>(k, ptr, 0, (cap - src) - (cap - dst), len - (cap - src), vs2) &*&
         WcCase7S1::<T>(k, ptr, cap, src, dst, len, vs, vs2);
     ens CopySrcDst_::<T>(k, ptr, cap - ((cap - src) - (cap - dst)), 0, (cap - src) - (cap - dst), ?vs1b) &*&
@@ -2039,7 +2042,7 @@ lem wc_case7_mid1<T>(k: lifetime_t, ptr: *T, cap: usize, src: usize, dst: usize,
 lem wc_case7_mid2<T>(k: lifetime_t, ptr: *T, cap: usize, src: usize, dst: usize, len: usize, vs: list<option<T>>, vs1b: list<option<T>>)
     req std::mem::size_of::<T>() != 0 &*& 0 < cap &*& 0 <= src &*& src < cap &*& 0 <= dst &*& dst < cap &*&
         src != dst &*& 0 < len &*& cap - src < len &*& cap - dst < len &*& wrap_sub_fix(dst, src, cap) < len &*&
-        cap - src > cap - dst &*&
+        cap - src > cap - dst &*& wrap_sub_fix(dst, src, cap) + len <= cap &*&
         CopyResult_::<T>(k, ptr, cap - ((cap - src) - (cap - dst)), 0, (cap - src) - (cap - dst), vs1b) &*&
         WcCase7S2::<T>(k, ptr, cap, src, dst, len, vs, vs1b);
     ens CopySrcDst_::<T>(k, ptr, src, dst, cap - dst, ?vs1a) &*&
@@ -2061,7 +2064,7 @@ lem wc_case7_mid2<T>(k: lifetime_t, ptr: *T, cap: usize, src: usize, dst: usize,
 lem wc_case7_finish<T>(k: lifetime_t, ptr: *T, cap: usize, src: usize, dst: usize, len: usize, vs: list<option<T>>, vs1a: list<option<T>>)
     req std::mem::size_of::<T>() != 0 &*& 0 < cap &*& 0 <= src &*& src < cap &*& 0 <= dst &*& dst < cap &*&
         src != dst &*& 0 < len &*& cap - src < len &*& cap - dst < len &*& wrap_sub_fix(dst, src, cap) < len &*&
-        cap - src > cap - dst &*&
+        cap - src > cap - dst &*& wrap_sub_fix(dst, src, cap) + len <= cap &*&
         CopyResult_::<T>(k, ptr, src, dst, cap - dst, vs1a) &*&
         WcCase7S3::<T>(k, ptr, cap, src, dst, len, vs, vs1a);
     ens WrapCopyResultOpt_::<T>(false, k, ptr, cap, src, dst, len, vs);
