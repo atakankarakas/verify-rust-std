@@ -62,7 +62,8 @@ cp verified/vec_deque_mod.rs "$STAGE/verified/collections/vec_deque/mod.rs"
 
 RUSTC_ARGS="--crate-name alloc --edition 2024 --extern safety=$STAGE/libsafety.$SO_EXT"
 
-verifast -verbose 1 -rustc_args "$RUSTC_ARGS" -skip_specless_fns -ignore_unwind_paths -allow_assume "$STAGE/verified/lib.rs" | tee "$STAGE/vf.log"
+verifast -verbose 1 -rustc_args "$RUSTC_ARGS" -skip_specless_fns -ignore_unwind_paths -allow_assume "$STAGE/verified/lib.rs" > "$STAGE/vf.log" 2>&1 || { grep -E "error:|Verifying function|0 errors" "$STAGE/vf.log" | tail -n 60; tail -n 30 "$STAGE/vf.log"; exit 1; }
+grep -E "Verifying function .*vec_deque|0 errors found" "$STAGE/vf.log" || true
 grep -q "^0 errors found" "$STAGE/vf.log"
 grep -qF "Verifying function 'collections::vec_deque::index::WrappedIndex::as_index'" "$STAGE/vf.log"
 
