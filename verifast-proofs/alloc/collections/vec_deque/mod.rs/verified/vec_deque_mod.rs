@@ -1401,7 +1401,6 @@ impl<T, A: Allocator> VecDeque<T, A> {
     unsafe fn buffer_range(&self, range: Range<usize>) -> *mut [T]
     /*@
     req [_]VecDeque_share_(?k, ?t, self, ?alloc_id, ?ptr, ?cap, ?head, ?len) &*& [?q]lifetime_token(k) &*&
-        [_]frac_borrow(k, ref_initialized_(self)) &*&
         0 <= range.start &*& range.start <= range.end &*& range.end <= cap &*&
         range.start * std::mem::size_of::<T>() <= isize::MAX &*&
         pointer_within_limits(ptr + range.start) == true;
@@ -1412,14 +1411,21 @@ impl<T, A: Allocator> VecDeque<T, A> {
     @*/
     {
         //@ VecDeque_share__inv();
+        //@ let self_ref = precreate_ref(self);
+        //@ init_ref_VecDeque_(self_ref);
+        //@ open_frac_borrow(k, ref_initialized_(self_ref), q/2);
+        //@ open [?fp]ref_initialized_::<VecDeque<T, A>>(self_ref)();
         // SAFETY: Upheld by caller.
-        unsafe { self.ptr().add(range.start).cast_slice(range.end - range.start) }
+        let p = self.ptr();
+        //@ close [fp]ref_initialized_::<VecDeque<T, A>>(self_ref)();
+        //@ close_frac_borrow(fp, ref_initialized_(self_ref));
+        unsafe { p.add(range.start).cast_slice(range.end - range.start) }
     }
 
     /// Returns `true` if the buffer is at full capacity.
     #[inline]
     fn is_full(&self) -> bool
-    //@ req [_]VecDeque_share_(?k, ?t, self, ?alloc_id, ?ptr, ?cap, ?head, ?len) &*& [?q]lifetime_token(k) &*& [_]frac_borrow(k, ref_initialized_(self));
+    //@ req [_]VecDeque_share_(?k, ?t, self, ?alloc_id, ?ptr, ?cap, ?head, ?len) &*& [?q]lifetime_token(k);
     //@ ens [q]lifetime_token(k) &*& result == (len == cap);
     /*@
     safety_proof {
@@ -1434,7 +1440,14 @@ impl<T, A: Allocator> VecDeque<T, A> {
         let l = self.len;
         //@ close [fl]VecDeque_frac_borrow_content::<T, A>(self, head, len)();
         //@ close_frac_borrow(fl, VecDeque_frac_borrow_content(self, head, len));
-        l == self.capacity()
+        //@ let self_ref = precreate_ref(self);
+        //@ init_ref_VecDeque_(self_ref);
+        //@ open_frac_borrow(k, ref_initialized_(self_ref), q/2);
+        //@ open [?fc]ref_initialized_::<VecDeque<T, A>>(self_ref)();
+        let c = self.capacity();
+        //@ close [fc]ref_initialized_::<VecDeque<T, A>>(self_ref)();
+        //@ close_frac_borrow(fc, ref_initialized_(self_ref));
+        l == c
     }
 
     /// Returns the index in the underlying buffer for a given logical element
@@ -1443,7 +1456,6 @@ impl<T, A: Allocator> VecDeque<T, A> {
     fn wrap_add(&self, idx: WrappedIndex, addend: usize) -> WrappedIndex
     /*@
     req [_]VecDeque_share_(?k, ?t, self, ?alloc_id, ?ptr, ?cap, ?head, ?len) &*& [?q]lifetime_token(k) &*&
-        [_]frac_borrow(k, ref_initialized_(self)) &*&
         0 <= idx.0 &*& idx.0 <= usize::MAX;
     @*/
     /*@
@@ -1461,14 +1473,21 @@ impl<T, A: Allocator> VecDeque<T, A> {
     @*/
     {
         //@ VecDeque_share__inv();
-        wrap_index(usize_wrapping_add__VeriFast_wrapper(idx.as_index(), addend), self.capacity())
+        let s = usize_wrapping_add__VeriFast_wrapper(idx.as_index(), addend);
+        //@ let self_ref = precreate_ref(self);
+        //@ init_ref_VecDeque_(self_ref);
+        //@ open_frac_borrow(k, ref_initialized_(self_ref), q/2);
+        //@ open [?fc]ref_initialized_::<VecDeque<T, A>>(self_ref)();
+        let c = self.capacity();
+        //@ close [fc]ref_initialized_::<VecDeque<T, A>>(self_ref)();
+        //@ close_frac_borrow(fc, ref_initialized_(self_ref));
+        wrap_index(s, c)
     }
 
     #[inline]
     fn to_wrapped_index(&self, idx: usize) -> WrappedIndex
     /*@
-    req [_]VecDeque_share_(?k, ?t, self, ?alloc_id, ?ptr, ?cap, ?head, ?len) &*& [?q]lifetime_token(k) &*&
-        [_]frac_borrow(k, ref_initialized_(self));
+    req [_]VecDeque_share_(?k, ?t, self, ?alloc_id, ?ptr, ?cap, ?head, ?len) &*& [?q]lifetime_token(k);
     @*/
     /*@
     ens [q]lifetime_token(k) &*&
@@ -1490,7 +1509,14 @@ impl<T, A: Allocator> VecDeque<T, A> {
         let h = self.head;
         //@ close [fh]VecDeque_frac_borrow_content::<T, A>(self, head, len)();
         //@ close_frac_borrow(fh, VecDeque_frac_borrow_content(self, head, len));
-        self.wrap_add(h, idx)
+        //@ let self_ref = precreate_ref(self);
+        //@ init_ref_VecDeque_(self_ref);
+        //@ open_frac_borrow(k, ref_initialized_(self_ref), q/2);
+        //@ open [?fc]ref_initialized_::<VecDeque<T, A>>(self_ref)();
+        let r = self.wrap_add(h, idx);
+        //@ close [fc]ref_initialized_::<VecDeque<T, A>>(self_ref)();
+        //@ close_frac_borrow(fc, ref_initialized_(self_ref));
+        r
     }
 
     /// Returns the index in the underlying buffer for a given logical element
@@ -1499,7 +1525,6 @@ impl<T, A: Allocator> VecDeque<T, A> {
     fn wrap_sub(&self, idx: WrappedIndex, subtrahend: usize) -> WrappedIndex
     /*@
     req [_]VecDeque_share_(?k, ?t, self, ?alloc_id, ?ptr, ?cap, ?head, ?len) &*& [?q]lifetime_token(k) &*&
-        [_]frac_borrow(k, ref_initialized_(self)) &*&
         0 <= idx.0 &*& idx.0 <= usize::MAX;
     @*/
     /*@
@@ -1517,10 +1542,23 @@ impl<T, A: Allocator> VecDeque<T, A> {
     @*/
     {
         //@ VecDeque_share__inv();
-        wrap_index(
-            usize_wrapping_add__VeriFast_wrapper(idx.as_index().wrapping_sub(subtrahend), self.capacity()),
-            self.capacity(),
-        )
+        let s0 = idx.as_index().wrapping_sub(subtrahend);
+        //@ let self_ref1 = precreate_ref(self);
+        //@ init_ref_VecDeque_(self_ref1);
+        //@ open_frac_borrow(k, ref_initialized_(self_ref1), q/2);
+        //@ open [?fc1]ref_initialized_::<VecDeque<T, A>>(self_ref1)();
+        let c1 = self.capacity();
+        //@ close [fc1]ref_initialized_::<VecDeque<T, A>>(self_ref1)();
+        //@ close_frac_borrow(fc1, ref_initialized_(self_ref1));
+        let s1 = usize_wrapping_add__VeriFast_wrapper(s0, c1);
+        //@ let self_ref2 = precreate_ref(self);
+        //@ init_ref_VecDeque_(self_ref2);
+        //@ open_frac_borrow(k, ref_initialized_(self_ref2), q/2);
+        //@ open [?fc2]ref_initialized_::<VecDeque<T, A>>(self_ref2)();
+        let c2 = self.capacity();
+        //@ close [fc2]ref_initialized_::<VecDeque<T, A>>(self_ref2)();
+        //@ close_frac_borrow(fc2, ref_initialized_(self_ref2));
+        wrap_index(s1, c2)
     }
 
     /// Get source, destination and count (like the arguments to [`ptr::copy_nonoverlapping`])
