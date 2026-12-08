@@ -102,11 +102,8 @@ txt = open(sys.argv[1]).read()
 m = re.search(r"basic block (\d+) in the original version.*basic block (\d+) in the verified version", txt)
 if m:
     b1, b2 = m.group(1), m.group(2)
-    parts = txt.split("======== Verified version ========")
-    if len(parts) == 2:
-        for label, part, b in [("ORIG", parts[0], b1), ("VERIF", parts[1], b2)]:
-            mm = re.search(rf"(bb_{b}:\n.*?)(?=\nbb_\d+:|\n\}})", part, re.S)
-            if mm: print(f"--- {label} bb_{b} ---\n" + mm.group(1))
+    for k, mm in enumerate(re.finditer(rf"^(bb_(?:{b1}|{b2}):\n.*?)(?=\nbb_\d+:|\n\}})", txt, re.M | re.S)):
+        print(f"--- MATCH {k} ---\n" + mm.group(1))
 ' "$STAGE/rc2.log"; exit 1; }
 
 if ! diff original/vec_deque_mod.rs "$ALLOC_SRC/collections/vec_deque/mod.rs"; then
