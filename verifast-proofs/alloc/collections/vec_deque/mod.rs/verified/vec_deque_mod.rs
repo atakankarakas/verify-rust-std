@@ -1229,12 +1229,12 @@ pred CopySrcDst_<T>(k: lifetime_t, ptr: *T, src: usize, dst: usize, len: usize; 
         array_at_lft_::<T>(k, ptr + src, len, vs)
     } else if src + len <= dst || dst + len <= src {
         array_at_lft_::<T>(k, ptr + src, len, vs) &*&
-        array_at_lft_::<T>(k, ptr + dst, len, _)
+        ParkedArrayAtLft_::<T>(k, ptr + dst, len)
     } else if src < dst {
         array_at_lft_::<T>(k, ptr + src, len, vs) &*&
-        array_at_lft_::<T>(k, ptr + src + len, dst - src, _)
+        ParkedArrayAtLft_::<T>(k, ptr + src + len, dst - src)
     } else {
-        array_at_lft_::<T>(k, ptr + dst, src - dst, _) &*&
+        ParkedArrayAtLft_::<T>(k, ptr + dst, src - dst) &*&
         array_at_lft_::<T>(k, ptr + src, len, vs)
     };
 
@@ -1243,13 +1243,13 @@ pred CopyResult_<T>(k: lifetime_t, ptr: *T, src: usize, dst: usize, len: usize, 
         array_at_lft_::<T>(k, ptr + dst, len, vs)
     } else if src + len <= dst || dst + len <= src {
         array_at_lft_::<T>(k, ptr + dst, len, vs) &*&
-        array_at_lft_::<T>(k, ptr + src, len, _)
+        ParkedArrayAtLft_::<T>(k, ptr + src, len)
     } else if src < dst {
-        array_at_lft_::<T>(k, ptr + dst, len, vs) &*&
-        array_at_lft_::<T>(k, ptr + src, dst - src, _)
+        ParkedArrayAtLft_::<T>(k, ptr + src, dst - src) &*&
+        array_at_lft_::<T>(k, ptr + dst, len, vs)
     } else {
         array_at_lft_::<T>(k, ptr + dst, len, vs) &*&
-        array_at_lft_::<T>(k, ptr + dst + len, src - dst, _)
+        ParkedArrayAtLft_::<T>(k, ptr + dst + len, src - dst)
     };
 
 @*/
@@ -1914,6 +1914,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
                     open_array_at_lft_::<u8>((buf_ptr + src.0) as *u8, q_lft);
                     close exists::<option<isize>>(some(0));
                 } else if src.0 + len <= dst.0 || dst.0 + len <= src.0 {
+                    open ParkedArrayAtLft_::<T>(alloc_id.lft, buf_ptr + dst.0, len);
                     array_at_lft__to_u8s_at_lft_::<T>(buf_ptr + src.0, len);
                     array_at_lft__to_u8s_at_lft_::<T>(buf_ptr + dst.0, len);
                     open_array_at_lft_::<u8>((buf_ptr + src.0) as *u8, q_lft / 2);
@@ -1924,6 +1925,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
                     let sz = std::mem::size_of::<T>();
                     ptr_add_assoc::<T>(buf_ptr, src.0, len);
                     ptr_add_assoc::<T>(buf_ptr, src.0, d);
+                    open ParkedArrayAtLft_::<T>(alloc_id.lft, buf_ptr + src.0 + len, d);
                     array_at_lft__to_u8s_at_lft_::<T>(buf_ptr + src.0, len);
                     assert array_at_lft_::<u8>(alloc_id.lft, (buf_ptr + src.0) as *u8, len * sz, ?bs_src);
                     array_at_lft__to_u8s_at_lft_::<T>(buf_ptr + src.0 + len, d);
@@ -1940,6 +1942,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
                     let sz = std::mem::size_of::<T>();
                     ptr_add_assoc::<T>(buf_ptr, dst.0, d);
                     ptr_add_assoc::<T>(buf_ptr, dst.0, len);
+                    open ParkedArrayAtLft_::<T>(alloc_id.lft, buf_ptr + dst.0, d);
                     array_at_lft__to_u8s_at_lft_::<T>(buf_ptr + dst.0, d);
                     assert array_at_lft_::<u8>(alloc_id.lft, (buf_ptr + dst.0) as *u8, d * sz, ?bs_gap);
                     array_at_lft__to_u8s_at_lft_::<T>(buf_ptr + src.0, len);
@@ -1960,14 +1963,6 @@ impl<T, A: Allocator> VecDeque<T, A> {
                 if std::mem::size_of::<T>() == 0 {
                     open array_::<u8>((buf_ptr + src.0) as *u8, 0, _);
                     open array_::<u8>((buf_ptr + dst.0) as *u8, 0, _);
-                    if src.0 != dst.0 && (src.0 + len <= dst.0 || dst.0 + len <= src.0) {
-                        array_at_lft__to_u8s_at_lft_::<T>(buf_ptr + src.0, len);
-                        assert array_at_lft_::<u8>(alloc_id.lft, (buf_ptr + src.0) as *u8, 0, ?bs_z1);
-                        open array_at_lft_::<u8>(alloc_id.lft, (buf_ptr + src.0) as *u8, 0, bs_z1);
-                        ZST_array_at_lft__unique::<T>(alloc_id.lft, buf_ptr + dst.0, len);
-                        close array_at_lft_::<u8>(alloc_id.lft, (buf_ptr + src.0) as *u8, 0, []);
-                        u8s_at_lft__to_array_at_lft_::<T>(buf_ptr + src.0, len);
-                    }
                 } else if src.0 == dst.0 {
                     close_array_at_lft_::<u8>((buf_ptr + src.0) as *u8);
                     u8s_at_lft__to_array_at_lft_::<T>(buf_ptr + dst.0, len);
@@ -1976,6 +1971,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
                     close_array_at_lft_::<u8>((buf_ptr + dst.0) as *u8);
                     u8s_at_lft__to_array_at_lft_::<T>(buf_ptr + src.0, len);
                     u8s_at_lft__to_array_at_lft_::<T>(buf_ptr + dst.0, len);
+                    close ParkedArrayAtLft_::<T>(alloc_id.lft, buf_ptr + src.0, len);
                 } else if src.0 < dst.0 {
                     let d = dst.0 - src.0;
                     let sz = std::mem::size_of::<T>();
@@ -1989,6 +1985,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
                     ptr_add_aligned::<T>(buf_ptr + src.0, d);
                     u8s_at_lft__to_array_at_lft_::<T>(buf_ptr + src.0, d);
                     u8s_at_lft__to_array_at_lft_::<T>(buf_ptr + dst.0, len);
+                    close ParkedArrayAtLft_::<T>(alloc_id.lft, buf_ptr + src.0, d);
                 } else {
                     let d = src.0 - dst.0;
                     let sz = std::mem::size_of::<T>();
@@ -2002,6 +1999,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
                     ptr_add_aligned::<T>(buf_ptr + dst.0, len);
                     u8s_at_lft__to_array_at_lft_::<T>(buf_ptr + dst.0, len);
                     u8s_at_lft__to_array_at_lft_::<T>(buf_ptr + dst.0 + len, d);
+                    close ParkedArrayAtLft_::<T>(alloc_id.lft, buf_ptr + dst.0 + len, d);
                 }
                 lifetime_token_trade_back(q_lft, alloc_id.lft);
                 close CopyResult_::<T>(alloc_id.lft, buf_ptr, src.0, dst.0, len, vs);
@@ -2648,6 +2646,9 @@ impl<T, A: Allocator> VecDeque<T, A> {
                         array_at_lft__split::<T>(buf_ptr + old_capacity, new_head.0 - old_capacity);
                         ptr_add_assoc::<T>(buf_ptr, old_capacity, new_head.0 - old_capacity);
                         close ParkedArrayAtLft_::<T>(alloc_id.lft, buf_ptr + old_capacity, new_head.0 - old_capacity);
+                        close ParkedArrayAtLft_::<T>(alloc_id.lft, buf_ptr + new_head.0, head_len);
+                    } else {
+                        close ParkedArrayAtLft_::<T>(alloc_id.lft, buf_ptr + old_capacity, new_head.0 - head);
                     }
                     array_at_lft_to_array_at_lft_::<T>(buf_ptr + head);
                     close CopySrcDst_::<T>(alloc_id.lft, buf_ptr, head, new_head.0, head_len, map(some, front));
@@ -2675,8 +2676,11 @@ impl<T, A: Allocator> VecDeque<T, A> {
                     open ParkedArrayAtLft_::<T>(alloc_id.lft, buf_ptr + tail_len, old_capacity - len);
                     if new_head.0 != head {
                         if old_capacity <= new_head.0 {
+                            open ParkedArrayAtLft_::<T>(alloc_id.lft, buf_ptr + head, head_len);
                             open ParkedArrayAtLft_::<T>(alloc_id.lft, buf_ptr + old_capacity, new_head.0 - old_capacity);
                             array_at_lft__join::<T>(buf_ptr + head);
+                        } else {
+                            open ParkedArrayAtLft_::<T>(alloc_id.lft, buf_ptr + head, new_head.0 - head);
                         }
                         ptr_add_assoc::<T>(buf_ptr, tail_len, old_capacity - len);
                         array_at_lft__join::<T>(buf_ptr + tail_len);
@@ -3591,6 +3595,9 @@ impl<T, A: Allocator> VecDeque<T, A> {
                     array_at_lft__split::<T>(buf_ptr + target_cap, old_head.0 - target_cap);
                     ptr_add_assoc::<T>(buf_ptr, target_cap, old_head.0 - target_cap);
                     close ParkedArrayAtLft_::<T>(alloc_id.lft, buf_ptr + target_cap, old_head.0 - target_cap);
+                    close ParkedArrayAtLft_::<T>(alloc_id.lft, buf_ptr + old_head.0, head_len);
+                } else {
+                    close ParkedArrayAtLft_::<T>(alloc_id.lft, buf_ptr + target_cap, old_head.0 - head);
                 }
                 array_at_lft_to_array_at_lft_::<T>(buf_ptr + head);
                 close CopySrcDst_::<T>(alloc_id.lft, buf_ptr, head, old_head.0, head_len, map(some, front));
@@ -3616,8 +3623,11 @@ impl<T, A: Allocator> VecDeque<T, A> {
                     open ParkedArrayAtLft_::<T>(alloc_id.lft, buf_ptr + tail_len, target_cap - len);
                     if old_head.0 != head {
                         if target_cap <= old_head.0 {
+                            open ParkedArrayAtLft_::<T>(alloc_id.lft, buf_ptr + head, head_len);
                             open ParkedArrayAtLft_::<T>(alloc_id.lft, buf_ptr + target_cap, old_head.0 - target_cap);
                             array_at_lft__join::<T>(buf_ptr + head);
+                        } else {
+                            open ParkedArrayAtLft_::<T>(alloc_id.lft, buf_ptr + head, old_head.0 - head);
                         }
                         ptr_add_assoc::<T>(buf_ptr, tail_len, target_cap - len);
                         array_at_lft__join::<T>(buf_ptr + tail_len);
