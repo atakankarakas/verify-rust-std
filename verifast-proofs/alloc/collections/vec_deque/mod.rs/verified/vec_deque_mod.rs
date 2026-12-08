@@ -6560,7 +6560,7 @@ unsafe fn wrapped_index_le_usize__VeriFast_wrapper(a: &WrappedIndex, b: usize) -
 //@ on_unwind_ens false;
 //@ assume_correct
 {
-    (*a) <= b
+    core::cmp::PartialOrd::le(a, &b)
 }
 
 unsafe fn wrapped_index_lt_usize__VeriFast_wrapper(a: &WrappedIndex, b: usize) -> bool
@@ -6569,7 +6569,7 @@ unsafe fn wrapped_index_lt_usize__VeriFast_wrapper(a: &WrappedIndex, b: usize) -
 //@ on_unwind_ens false;
 //@ assume_correct
 {
-    (*a) < b
+    core::cmp::PartialOrd::lt(a, &b)
 }
 
 fn slice_as_ptr__VeriFast_wrapper<T>(s: &[T]) -> *const T
