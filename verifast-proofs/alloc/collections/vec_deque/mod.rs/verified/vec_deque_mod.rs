@@ -1716,7 +1716,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
         let res = unsafe {
             VecDeque {
                 head: WrappedIndex::from_arbitrary_number(initialized.start),
-                len: initialized.end.unchecked_sub(initialized.start),
+                len: usize_unchecked_sub__VeriFast_wrapper(initialized.end, initialized.start),
                 buf: RawVec::from_raw_parts_in(ptr, capacity, alloc),
             }
         };
@@ -4514,6 +4514,26 @@ impl<T: TrivialClone, A: Allocator> SpecExtendFromWithin for VecDeque<T, A> {
 
 use index::{WrappedIndex, wrap_index};
 
+#[inline(always)]
+unsafe fn usize_unchecked_sub__VeriFast_wrapper(a: usize, b: usize) -> usize
+//@ req b <= a;
+//@ ens result == a - b;
+//@ on_unwind_ens false;
+//@ assume_correct
+{
+    unsafe { a.unchecked_sub(b) }
+}
+
+#[inline(always)]
+fn usize_abs_diff__VeriFast_wrapper(a: usize, b: usize) -> usize
+//@ req true;
+//@ ens result == (if a >= b { a - b } else { b - a });
+//@ on_unwind_ens false;
+//@ assume_correct
+{
+    a.abs_diff(b)
+}
+
 // The code is separated into a module to make it harder to construct a BufferIndex without
 // going through wrapping.
 mod index {
@@ -4590,7 +4610,7 @@ mod index {
         //@ req 0 <= self.0 &*& self.0 <= usize::MAX &*& 0 <= other.0 &*& other.0 <= usize::MAX;
         //@ ens result == (if self.0 >= other.0 { self.0 - other.0 } else { other.0 - self.0 });
         {
-            self.0.abs_diff(other.0)
+            super::usize_abs_diff__VeriFast_wrapper(self.0, other.0)
         }
 
         #[inline(always)]
