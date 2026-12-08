@@ -308,6 +308,25 @@ pred VecDeque_share_<T, A>(k: lifetime_t, t: thread_id_t, l: *VecDeque<T, A>, al
     (if cap == 0 { head == 0 } else { 0 <= head &*& head < cap }) &*&
     [_]frac_borrow(k, VecDeque_frac_borrow_content(l, head, len));
 
+lem VecDeque_share__inv<T, A>()
+    req [_]VecDeque_share_::<T, A>(?k, ?t, ?l, ?alloc_id, ?ptr, ?cap, ?head, ?len);
+    ens 0 <= len &*& len <= cap &*& cap <= usize::MAX &*&
+        (if cap == 0 { head == 0 } else { 0 <= head &*& head < cap }) &*&
+        ptr != 0 &*&
+        if std::mem::size_of::<T>() == 0 { true } else { cap * std::mem::size_of::<T>() <= isize::MAX };
+{
+    open VecDeque_share_(k, t, l, alloc_id, ptr, cap, head, len);
+    raw_vec::RawVec_share__inv();
+    if std::mem::size_of::<T>() != 0 {
+        assert Layout::new::<T>().repeat(cap) == some(pair(?allocLayout, ?stride));
+        std::alloc::Layout_repeat_some(Layout::new::<T>(), cap);
+        std::alloc::Layout_inv(Layout::new::<T>());
+        std::alloc::Layout_inv(allocLayout);
+        mul_mono_l(std::mem::size_of::<T>(), stride, cap);
+        div_rem_nonneg(isize::MAX, allocLayout.align());
+    }
+}
+
 pred VecDeque_share_end_token<T, A>(k: lifetime_t, t: thread_id_t, l: *VecDeque<T, A>, alloc_id: alloc_id_t, ptr: *T, cap: usize, head: usize, len: usize) =
     raw_vec::RawVec_share_end_token(k, t, &(*l).buf, alloc_id, ptr, cap) &*&
     0 <= len &*& len <= cap &*&
@@ -932,6 +951,7 @@ impl<T, A: Allocator> VecDeque<T, A> {
         result as *T == ptr + range.start &*& result.len() == range.end - range.start;
     @*/
     {
+        //@ VecDeque_share__inv();
         // SAFETY: Upheld by caller.
         unsafe { self.ptr().add(range.start).cast_slice(range.end - range.start) }
     }
