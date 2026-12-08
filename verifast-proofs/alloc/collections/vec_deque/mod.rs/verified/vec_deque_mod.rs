@@ -2471,6 +2471,299 @@ lem rotate_right_finish<T>(is_zst: bool, lft: lifetime_t, t: thread_id_t, ptr: *
     }
 }
 
+pred IterBound<I>(t: thread_id_t, it: I; max_len: usize);
+pred IterBoundRem<I>(t: thread_id_t, it: I, total_max: usize, take_n: usize;);
+pred IterExhausted(t: thread_id_t, k: usize;);
+pred WriteIterGuardDropToken<T, A>(t: thread_id_t, deque: *VecDeque<T, A>, alloc_id: alloc_id_t, buf_ptr: *T, cap: usize, head: usize, len0: usize, written: usize;);
+
+lem ZST_RingBuf_append<T>(lft: lifetime_t, t: thread_id_t, ptr: *T, cap: usize, head: usize, len0: usize, k: usize)
+    req std::mem::size_of::<T>() == 0 &*& ptr != 0 &*& ptr as usize % std::mem::align_of::<T>() == 0 &*&
+        RingBuf::<T>(lft, t, ptr, cap, head, len0) &*&
+        array_at_lft::<T>(lft, ptr, k, ?es) &*& foreach(es, own::<T>(t)) &*&
+        0 <= k &*& len0 + k <= cap;
+    ens RingBuf::<T>(lft, t, ptr, cap, head, len0 + k);
+{
+    close ParkedArrayAtLft::<T>(lft, ptr, k, es);
+    open RingBuf::<T>(lft, t, ptr, cap, head, len0);
+    if head + len0 <= cap {
+        leak array_at_lft_::<T>(lft, ptr, head, _);
+        leak array_at_lft_::<T>(lft, ptr + head + len0, cap - head - len0, _);
+    } else {
+        leak array_at_lft_::<T>(lft, ptr + (head + len0 - cap), cap - len0, _);
+        assert array_at_lft(lft, ptr, head + len0 - cap, ?back0);
+        assert array_at_lft(lft, ptr + head, cap - head, ?front0);
+        array_at_lft_join_exact::<T>(lft, ptr, cap - head, front0, head + len0 - cap, back0);
+        foreach_append(front0, back0);
+    }
+    assert array_at_lft(lft, ptr, len0, ?all0);
+    open ParkedArrayAtLft::<T>(lft, ptr, k, es);
+    array_at_lft_join_exact::<T>(lft, ptr, len0, all0, k, es);
+    foreach_append(all0, es);
+    let new_len = len0 + k;
+    let all1 = append(all0, es);
+    if head + new_len <= cap {
+        close array_at_lft_::<u8>(lft, ptr as *u8, 0, []);
+        u8s_at_lft__to_array_at_lft_::<T>(ptr, head);
+        close array_at_lft_::<u8>(lft, ptr as *u8, 0, []);
+        u8s_at_lft__to_array_at_lft_::<T>(ptr + head + new_len, cap - head - new_len);
+        close RingBuf::<T>(lft, t, ptr, cap, head, new_len);
+    } else {
+        array_at_lft_split(ptr, head + new_len - cap);
+        foreach_split(all1, own::<T>(t), head + new_len - cap);
+        close array_at_lft_::<u8>(lft, ptr as *u8, 0, []);
+        u8s_at_lft__to_array_at_lft_::<T>(ptr + (head + new_len - cap), cap - new_len);
+        close RingBuf::<T>(lft, t, ptr, cap, head, new_len);
+    }
+}
+
+pred WriteIterNoWrapCtx<T>(is_zst: bool, lft: lifetime_t, t: thread_id_t, ptr: *T, cap: usize, head: usize, len0: usize, dst_idx: usize, len: usize) =
+    if is_zst {
+        RingBuf::<T>(lft, t, ptr, cap, head, len0)
+    } else if head + len0 == cap {
+        array_at_lft::<T>(lft, ptr + head, len0, ?vs0) &*& foreach(vs0, own::<T>(t)) &*&
+        ParkedArrayAtLft_::<T>(lft, ptr + len, head - len)
+    } else if head + len0 < cap {
+        ParkedArrayAtLft_::<T>(lft, ptr, head) &*&
+        array_at_lft::<T>(lft, ptr + head, len0, ?vs0) &*& foreach(vs0, own::<T>(t)) &*&
+        ParkedArrayAtLft_::<T>(lft, ptr + (dst_idx + len), cap - dst_idx - len)
+    } else {
+        array_at_lft::<T>(lft, ptr, dst_idx, ?back0) &*& foreach(back0, own::<T>(t)) &*&
+        ParkedArrayAtLft_::<T>(lft, ptr + (dst_idx + len), cap - len0 - len) &*&
+        array_at_lft::<T>(lft, ptr + head, cap - head, ?front0) &*& foreach(front0, own::<T>(t))
+    };
+
+lem write_iter_nowrap_prep<T>(is_zst: bool, lft: lifetime_t, t: thread_id_t, ptr: *T, cap: usize, head: usize, len0: usize, dst_idx: usize, len: usize)
+    req is_zst == (std::mem::size_of::<T>() == 0) &*&
+        ptr != 0 &*& ptr as usize % std::mem::align_of::<T>() == 0 &*&
+        (if is_zst { cap == usize::MAX } else { cap <= isize::MAX }) &*&
+        RingBuf::<T>(lft, t, ptr, cap, head, len0) &*&
+        0 <= len &*& len0 + len <= cap &*&
+        dst_idx == wrap_idx(wrapping_add_usize(head, len0), cap) &*&
+        cap - dst_idx >= len;
+    ens array_at_lft_::<T>(lft, ptr + dst_idx, len, _) &*&
+        WriteIterNoWrapCtx::<T>(is_zst, lft, t, ptr, cap, head, len0, dst_idx, len);
+{
+    if is_zst {
+        open RingBuf::<T>(lft, t, ptr, cap, head, len0);
+        close array_at_lft_::<u8>(lft, ptr as *u8, 0, []);
+        u8s_at_lft__to_array_at_lft_::<T>(ptr + dst_idx, len);
+        close RingBuf::<T>(lft, t, ptr, cap, head, len0);
+        close WriteIterNoWrapCtx::<T>(true, lft, t, ptr, cap, head, len0, dst_idx, len);
+    } else {
+        open RingBuf::<T>(lft, t, ptr, cap, head, len0);
+        if head + len0 == cap {
+            array_at_lft__split::<T>(ptr, len);
+            open array_at_lft_::<T>(lft, ptr + head + len0, 0, _);
+            close ParkedArrayAtLft_::<T>(lft, ptr + len, head - len);
+            close WriteIterNoWrapCtx::<T>(false, lft, t, ptr, cap, head, len0, dst_idx, len);
+        } else if head + len0 < cap {
+            ptr_add_assoc::<T>(ptr, head, len0);
+            array_at_lft__split::<T>(ptr + dst_idx, len);
+            ptr_add_assoc::<T>(ptr, dst_idx, len);
+            close ParkedArrayAtLft_::<T>(lft, ptr, head);
+            close ParkedArrayAtLft_::<T>(lft, ptr + (dst_idx + len), cap - dst_idx - len);
+            close WriteIterNoWrapCtx::<T>(false, lft, t, ptr, cap, head, len0, dst_idx, len);
+        } else {
+            array_at_lft__split::<T>(ptr + dst_idx, len);
+            ptr_add_assoc::<T>(ptr, dst_idx, len);
+            close ParkedArrayAtLft_::<T>(lft, ptr + (dst_idx + len), cap - len0 - len);
+            close WriteIterNoWrapCtx::<T>(false, lft, t, ptr, cap, head, len0, dst_idx, len);
+        }
+    }
+}
+
+lem write_iter_nowrap_finish<T>(is_zst: bool, lft: lifetime_t, t: thread_id_t, ptr: *T, cap: usize, head: usize, len0: usize, dst_idx: usize, len: usize, k: usize)
+    req is_zst == (std::mem::size_of::<T>() == 0) &*&
+        ptr != 0 &*& ptr as usize % std::mem::align_of::<T>() == 0 &*&
+        (if is_zst { cap == usize::MAX } else { cap <= isize::MAX }) &*&
+        (if cap == 0 { head == 0 } else { 0 <= head &*& head < cap }) &*&
+        0 <= len0 &*& 0 <= len &*& len0 + len <= cap &*&
+        dst_idx == wrap_idx(wrapping_add_usize(head, len0), cap) &*&
+        cap - dst_idx >= len &*&
+        0 <= k &*& k <= len &*&
+        WriteIterNoWrapCtx::<T>(is_zst, lft, t, ptr, cap, head, len0, dst_idx, len) &*&
+        array_at_lft::<T>(lft, ptr + dst_idx, k, ?es) &*& foreach(es, own::<T>(t)) &*&
+        array_at_lft_::<T>(lft, ptr + dst_idx + k, len - k, _);
+    ens RingBuf::<T>(lft, t, ptr, cap, head, len0 + k);
+{
+    open WriteIterNoWrapCtx::<T>(is_zst, lft, t, ptr, cap, head, len0, dst_idx, len);
+    if is_zst {
+        leak array_at_lft_::<T>(lft, ptr + dst_idx + k, len - k, _);
+        ZST_RingBuf_append::<T>(lft, t, ptr, cap, head, len0, k);
+    } else if head + len0 == cap {
+        open ParkedArrayAtLft_::<T>(lft, ptr + len, head - len);
+        ptr_add_assoc::<T>(ptr, k, len - k);
+        array_at_lft__join::<T>(ptr + k);
+        if k == 0 {
+            open array_at_lft::<T>(lft, ptr, 0, es);
+            open foreach(es, own::<T>(t));
+            ptr_add_assoc::<T>(ptr, head, len0);
+            close array_at_lft_::<T>(lft, ptr + head + len0, 0, []);
+            close RingBuf::<T>(lft, t, ptr, cap, head, len0);
+        } else {
+            close RingBuf::<T>(lft, t, ptr, cap, head, len0 + k);
+        }
+    } else if head + len0 < cap {
+        open ParkedArrayAtLft_::<T>(lft, ptr, head);
+        open ParkedArrayAtLft_::<T>(lft, ptr + (dst_idx + len), cap - dst_idx - len);
+        assert array_at_lft::<T>(lft, ptr + head, len0, ?vs0);
+        ptr_add_assoc::<T>(ptr, head, len0);
+        array_at_lft_join_exact::<T>(lft, ptr + head, len0, vs0, k, es);
+        foreach_append(vs0, es);
+        ptr_add_assoc::<T>(ptr, dst_idx, k);
+        ptr_add_assoc::<T>(ptr + dst_idx, k, len - k);
+        array_at_lft__join::<T>(ptr + dst_idx + k);
+        ptr_add_assoc::<T>(ptr, head, len0 + k);
+        close RingBuf::<T>(lft, t, ptr, cap, head, len0 + k);
+    } else {
+        open ParkedArrayAtLft_::<T>(lft, ptr + (dst_idx + len), cap - len0 - len);
+        assert array_at_lft::<T>(lft, ptr, dst_idx, ?back0);
+        array_at_lft_join_exact::<T>(lft, ptr, dst_idx, back0, k, es);
+        foreach_append(back0, es);
+        ptr_add_assoc::<T>(ptr, dst_idx, k);
+        ptr_add_assoc::<T>(ptr + dst_idx, k, len - k);
+        array_at_lft__join::<T>(ptr + dst_idx + k);
+        close RingBuf::<T>(lft, t, ptr, cap, head, len0 + k);
+    }
+}
+
+pred WriteIterWrapS1<T>(is_zst: bool, lft: lifetime_t, t: thread_id_t, ptr: *T, cap: usize, head: usize, len0: usize, dst_idx: usize, len: usize) =
+    if is_zst {
+        RingBuf::<T>(lft, t, ptr, cap, head, len0)
+    } else {
+        ParkedArrayAtLft_::<T>(lft, ptr, head) &*&
+        array_at_lft::<T>(lft, ptr + head, len0, ?vs0) &*& foreach(vs0, own::<T>(t))
+    };
+
+pred WriteIterWrapS2<T>(is_zst: bool, lft: lifetime_t, t: thread_id_t, ptr: *T, cap: usize, head: usize, len0: usize, dst_idx: usize, len: usize, k1: usize) =
+    if is_zst {
+        RingBuf::<T>(lft, t, ptr, cap, head, len0 + k1)
+    } else if k1 == cap - dst_idx {
+        array_at_lft::<T>(lft, ptr + head, cap - head, ?front) &*& foreach(front, own::<T>(t)) &*&
+        ParkedArrayAtLft_::<T>(lft, ptr + (len - (cap - dst_idx)), head - (len - (cap - dst_idx)))
+    } else {
+        ParkedArrayAtLft_::<T>(lft, ptr, head) &*&
+        array_at_lft::<T>(lft, ptr + head, len0 + k1, ?vs1) &*& foreach(vs1, own::<T>(t)) &*&
+        ParkedArrayAtLft_::<T>(lft, ptr + (dst_idx + k1), (cap - dst_idx) - k1)
+    };
+
+lem write_iter_wrap_prep<T>(is_zst: bool, lft: lifetime_t, t: thread_id_t, ptr: *T, cap: usize, head: usize, len0: usize, dst_idx: usize, len: usize)
+    req is_zst == (std::mem::size_of::<T>() == 0) &*&
+        ptr != 0 &*& ptr as usize % std::mem::align_of::<T>() == 0 &*&
+        (if is_zst { cap == usize::MAX } else { cap <= isize::MAX }) &*&
+        RingBuf::<T>(lft, t, ptr, cap, head, len0) &*&
+        0 <= len &*& len0 + len <= cap &*&
+        dst_idx == wrap_idx(wrapping_add_usize(head, len0), cap) &*&
+        cap - dst_idx < len;
+    ens array_at_lft_::<T>(lft, ptr + dst_idx, cap - dst_idx, _) &*&
+        WriteIterWrapS1::<T>(is_zst, lft, t, ptr, cap, head, len0, dst_idx, len);
+{
+    if is_zst {
+        open RingBuf::<T>(lft, t, ptr, cap, head, len0);
+        close array_at_lft_::<u8>(lft, ptr as *u8, 0, []);
+        u8s_at_lft__to_array_at_lft_::<T>(ptr + dst_idx, cap - dst_idx);
+        close RingBuf::<T>(lft, t, ptr, cap, head, len0);
+        close WriteIterWrapS1::<T>(true, lft, t, ptr, cap, head, len0, dst_idx, len);
+    } else {
+        open RingBuf::<T>(lft, t, ptr, cap, head, len0);
+        ptr_add_assoc::<T>(ptr, head, len0);
+        close ParkedArrayAtLft_::<T>(lft, ptr, head);
+        close WriteIterWrapS1::<T>(false, lft, t, ptr, cap, head, len0, dst_idx, len);
+    }
+}
+
+lem write_iter_wrap_mid<T>(is_zst: bool, lft: lifetime_t, t: thread_id_t, ptr: *T, cap: usize, head: usize, len0: usize, dst_idx: usize, len: usize, k1: usize)
+    req is_zst == (std::mem::size_of::<T>() == 0) &*&
+        ptr != 0 &*& ptr as usize % std::mem::align_of::<T>() == 0 &*&
+        (if is_zst { cap == usize::MAX } else { cap <= isize::MAX }) &*&
+        (if cap == 0 { head == 0 } else { 0 <= head &*& head < cap }) &*&
+        0 <= len0 &*& 0 <= len &*& len0 + len <= cap &*&
+        dst_idx == wrap_idx(wrapping_add_usize(head, len0), cap) &*&
+        cap - dst_idx < len &*&
+        0 <= k1 &*& k1 <= cap - dst_idx &*&
+        WriteIterWrapS1::<T>(is_zst, lft, t, ptr, cap, head, len0, dst_idx, len) &*&
+        array_at_lft::<T>(lft, ptr + dst_idx, k1, ?es1) &*& foreach(es1, own::<T>(t)) &*&
+        array_at_lft_::<T>(lft, ptr + dst_idx + k1, (cap - dst_idx) - k1, _);
+    ens array_at_lft_::<T>(lft, ptr + 0, if k1 == cap - dst_idx { len - (cap - dst_idx) } else { 0 }, _) &*&
+        WriteIterWrapS2::<T>(is_zst, lft, t, ptr, cap, head, len0, dst_idx, len, k1);
+{
+    let hr = cap - dst_idx;
+    let rem = if k1 == hr { len - hr } else { 0 };
+    open WriteIterWrapS1::<T>(is_zst, lft, t, ptr, cap, head, len0, dst_idx, len);
+    if is_zst {
+        leak array_at_lft_::<T>(lft, ptr + dst_idx + k1, hr - k1, _);
+        ZST_RingBuf_append::<T>(lft, t, ptr, cap, head, len0, k1);
+        open RingBuf::<T>(lft, t, ptr, cap, head, len0 + k1);
+        close array_at_lft_::<u8>(lft, ptr as *u8, 0, []);
+        u8s_at_lft__to_array_at_lft_::<T>(ptr + 0, rem);
+        close RingBuf::<T>(lft, t, ptr, cap, head, len0 + k1);
+        close WriteIterWrapS2::<T>(true, lft, t, ptr, cap, head, len0, dst_idx, len, k1);
+    } else {
+        assert array_at_lft::<T>(lft, ptr + head, len0, ?vs0);
+        ptr_add_assoc::<T>(ptr, head, len0);
+        array_at_lft_join_exact::<T>(lft, ptr + head, len0, vs0, k1, es1);
+        foreach_append(vs0, es1);
+        if k1 == hr {
+            open array_at_lft_::<T>(lft, ptr + dst_idx + k1, 0, _);
+            open ParkedArrayAtLft_::<T>(lft, ptr, head);
+            array_at_lft__split::<T>(ptr, len - hr);
+            close ParkedArrayAtLft_::<T>(lft, ptr + (len - hr), head - (len - hr));
+            close WriteIterWrapS2::<T>(false, lft, t, ptr, cap, head, len0, dst_idx, len, k1);
+        } else {
+            ptr_add_assoc::<T>(ptr, dst_idx, k1);
+            close ParkedArrayAtLft_::<T>(lft, ptr + (dst_idx + k1), hr - k1);
+            ParkedArrayAtLft__limits::<T>(lft, ptr, head);
+            close array_at_lft_::<T>(lft, ptr + 0, 0, []);
+            close WriteIterWrapS2::<T>(false, lft, t, ptr, cap, head, len0, dst_idx, len, k1);
+        }
+    }
+}
+
+lem write_iter_wrap_finish<T>(is_zst: bool, lft: lifetime_t, t: thread_id_t, ptr: *T, cap: usize, head: usize, len0: usize, dst_idx: usize, len: usize, k1: usize, k2: usize)
+    req is_zst == (std::mem::size_of::<T>() == 0) &*&
+        ptr != 0 &*& ptr as usize % std::mem::align_of::<T>() == 0 &*&
+        (if is_zst { cap == usize::MAX } else { cap <= isize::MAX }) &*&
+        (if cap == 0 { head == 0 } else { 0 <= head &*& head < cap }) &*&
+        0 <= len0 &*& 0 <= len &*& len0 + len <= cap &*&
+        dst_idx == wrap_idx(wrapping_add_usize(head, len0), cap) &*&
+        cap - dst_idx < len &*&
+        0 <= k1 &*& k1 <= cap - dst_idx &*&
+        0 <= k2 &*& k2 <= (if k1 == cap - dst_idx { len - (cap - dst_idx) } else { 0 }) &*&
+        WriteIterWrapS2::<T>(is_zst, lft, t, ptr, cap, head, len0, dst_idx, len, k1) &*&
+        array_at_lft::<T>(lft, ptr + 0, k2, ?es2) &*& foreach(es2, own::<T>(t)) &*&
+        array_at_lft_::<T>(lft, ptr + 0 + k2, (if k1 == cap - dst_idx { len - (cap - dst_idx) } else { 0 }) - k2, _);
+    ens RingBuf::<T>(lft, t, ptr, cap, head, len0 + k1 + k2);
+{
+    let hr = cap - dst_idx;
+    let rem = if k1 == hr { len - hr } else { 0 };
+    open WriteIterWrapS2::<T>(is_zst, lft, t, ptr, cap, head, len0, dst_idx, len, k1);
+    if is_zst {
+        leak array_at_lft_::<T>(lft, ptr + 0 + k2, rem - k2, _);
+        ZST_RingBuf_append::<T>(lft, t, ptr, cap, head, len0 + k1, k2);
+    } else if k1 == hr {
+        open ParkedArrayAtLft_::<T>(lft, ptr + (len - hr), head - (len - hr));
+        ptr_add_assoc::<T>(ptr, k2, rem - k2);
+        array_at_lft__join::<T>(ptr + k2);
+        if k2 == 0 {
+            open array_at_lft::<T>(lft, ptr, 0, es2);
+            open foreach(es2, own::<T>(t));
+            ptr_add_assoc::<T>(ptr, head, len0 + k1);
+            close array_at_lft_::<T>(lft, ptr + head + (len0 + k1), 0, []);
+            close RingBuf::<T>(lft, t, ptr, cap, head, len0 + k1);
+        } else {
+            close RingBuf::<T>(lft, t, ptr, cap, head, len0 + k1 + k2);
+        }
+    } else {
+        open array_at_lft::<T>(lft, ptr, 0, es2);
+        open foreach(es2, own::<T>(t));
+        open array_at_lft_::<T>(lft, ptr, 0, _);
+        open ParkedArrayAtLft_::<T>(lft, ptr, head);
+        open ParkedArrayAtLft_::<T>(lft, ptr + (dst_idx + k1), hr - k1);
+        ptr_add_assoc::<T>(ptr, head, len0 + k1);
+        close RingBuf::<T>(lft, t, ptr, cap, head, len0 + k1);
+    }
+}
+
 @*/
 
 #[stable(feature = "rust1", since = "1.0.0")]
@@ -3798,12 +4091,38 @@ impl<T, A: Allocator> VecDeque<T, A> {
         dst: WrappedIndex,
         iter: impl Iterator<Item = T>,
         written: &mut usize,
-    ) {
+    )
+    /*@
+    req thread_token(?t) &*&
+        *self |-> ?self0 &*& VecDeque_raw(t, self0, ?alloc_id, ?buf_ptr, ?cap, ?head, ?len0) &*&
+        *written |-> ?w0 &*&
+        IterBound(t, iter, ?max_len) &*&
+        0 <= dst.0 &*& dst.0 + max_len <= cap &*&
+        w0 + max_len <= usize::MAX &*&
+        array_at_lft_::<T>(alloc_id.lft, buf_ptr + dst.0, max_len, _);
+    @*/
+    /*@
+    ens thread_token(t) &*&
+        *self |-> ?self1 &*& VecDeque_raw(t, self1, alloc_id, buf_ptr, cap, head, len0) &*&
+        *written |-> w0 + ?k &*&
+        0 <= k &*& k <= max_len &*&
+        array_at_lft::<T>(alloc_id.lft, buf_ptr + dst.0, k, ?elems) &*&
+        foreach(elems, own::<T>(t)) &*&
+        array_at_lft_::<T>(alloc_id.lft, buf_ptr + dst.0 + k, max_len - k, _) &*&
+        IterExhausted(t, k);
+    @*/
+    {
+        //@ assert array_at_lft_::<T>(alloc_id.lft, buf_ptr + ?dst0, max_len, _);
+        //@ close exists(pair(t, pair(self, pair(dst0, written))));
         // ignore-tidy-undocumented-unsafe
-        iter.enumerate().for_each(|(i, element)| unsafe {
-            self.buffer_write(dst.add(i), element);
-            *written += 1;
-        });
+        unsafe {
+            iter_enumerate_for_each_write_iter__VeriFast_wrapper::<T, A, _, _>(
+                iter,
+                |(i, element)| unsafe {
+                    write_iter_step__VeriFast_wrapper(self, dst, i, element, written);
+                },
+            );
+        }
     }
 
     /// Writes all values from `iter` to `dst`, wrapping
@@ -3819,7 +4138,22 @@ impl<T, A: Allocator> VecDeque<T, A> {
         dst: WrappedIndex,
         mut iter: impl Iterator<Item = T>,
         len: usize,
-    ) -> usize {
+    ) -> usize
+    /*@
+    req thread_token(?t) &*&
+        *self |-> ?self0 &*& VecDeque_raw(t, self0, ?alloc_id, ?buf_ptr, ?cap, ?head, ?len0) &*&
+        RingBuf::<T>(alloc_id.lft, t, buf_ptr, cap, head, len0) &*&
+        IterBound(t, iter, len) &*&
+        len0 + len <= cap &*&
+        dst.0 == wrap_idx(wrapping_add_usize(head, len0), cap);
+    @*/
+    /*@
+    ens thread_token(t) &*&
+        0 <= result &*& result <= len &*&
+        *self |-> ?self1 &*& VecDeque_raw(t, self1, alloc_id, buf_ptr, cap, head, len0 + result) &*&
+        RingBuf::<T>(alloc_id.lft, t, buf_ptr, cap, head, len0 + result);
+    @*/
+    {
         struct Guard<'a, T, A: Allocator> {
             deque: &'a mut VecDeque<T, A>,
             written: usize,
@@ -3831,26 +4165,71 @@ impl<T, A: Allocator> VecDeque<T, A> {
             }
         }
 
-        let head_room = self.capacity() - dst.as_index();
+        //@ VecDeque_raw_inv2();
+        let cap_now = {
+            //@ let k_cap = begin_lifetime();
+            //@ share_VecDeque(k_cap, self);
+            //@ let self_ref_cap = precreate_ref(self);
+            //@ init_ref_VecDeque_k(k_cap, self_ref_cap);
+            //@ open_frac_borrow(k_cap, ref_initialized_(self_ref_cap), 1/2);
+            //@ open [?fcap]ref_initialized_::<VecDeque<T, A>>(self_ref_cap)();
+            let c = self.capacity();
+            //@ close [fcap]ref_initialized_::<VecDeque<T, A>>(self_ref_cap)();
+            //@ close_frac_borrow(fcap, ref_initialized_(self_ref_cap));
+            //@ end_lifetime(k_cap);
+            //@ end_share_VecDeque(self);
+            c
+        };
+        let head_room = cap_now - dst.as_index();
 
-        let mut guard = Guard { deque: self, written: 0 };
+        let res = {
+            let mut guard = Guard { deque: self, written: 0 };
+            //@ open_points_to(&guard);
 
-        if head_room >= len {
-            // ignore-tidy-undocumented-unsafe
-            unsafe { guard.deque.write_iter(dst, iter, &mut guard.written) };
-        } else {
-            // ignore-tidy-undocumented-unsafe
-            unsafe {
-                guard.deque.write_iter(
-                    dst,
-                    ByRefSized(&mut iter).take(head_room),
-                    &mut guard.written,
-                );
-                guard.deque.write_iter(WrappedIndex::zero(), iter, &mut guard.written)
-            };
-        }
+            if head_room >= len {
+                //@ write_iter_nowrap_prep::<T>(std::mem::size_of::<T>() == 0, alloc_id.lft, t, buf_ptr, cap, head, len0, dst.0, len);
+                // ignore-tidy-undocumented-unsafe
+                unsafe { guard.deque.write_iter(dst, iter, &mut guard.written) };
+                //@ end_ref_mut_::<usize>();
+                //@ open IterExhausted(t, ?k_nw);
+                //@ write_iter_nowrap_finish::<T>(std::mem::size_of::<T>() == 0, alloc_id.lft, t, buf_ptr, cap, head, len0, dst.0, len, k_nw);
+            } else {
+                //@ write_iter_wrap_prep::<T>(std::mem::size_of::<T>() == 0, alloc_id.lft, t, buf_ptr, cap, head, len0, dst.0, len);
+                // ignore-tidy-undocumented-unsafe
+                unsafe {
+                    guard.deque.write_iter(
+                        dst,
+                        {
+                            let taken = by_ref_take__VeriFast_wrapper(&mut iter, head_room);
+                            //@ end_ref_mut_();
+                            taken
+                        },
+                        &mut guard.written,
+                    );
+                    //@ end_ref_mut_::<usize>();
+                    //@ assert IterExhausted(t, ?k1);
+                    //@ write_iter_wrap_mid::<T>(std::mem::size_of::<T>() == 0, alloc_id.lft, t, buf_ptr, cap, head, len0, dst.0, len, k1);
+                    guard.deque.write_iter(
+                        WrappedIndex::zero(),
+                        iter_unlock__VeriFast_wrapper(iter),
+                        &mut guard.written,
+                    );
+                    //@ end_ref_mut_::<usize>();
+                    //@ open IterExhausted(t, ?k2);
+                    //@ write_iter_wrap_finish::<T>(std::mem::size_of::<T>() == 0, alloc_id.lft, t, buf_ptr, cap, head, len0, dst.0, len, k1, k2);
+                };
+            }
 
-        guard.written
+            let w_ret = guard.written;
+            //@ close_points_to(&guard);
+            //@ assert guard |-> ?g_final;
+            //@ close exists(pair(t, pair(self, pair(g_final, w_ret))));
+            unsafe { prep_write_iter_guard_drop__VeriFast_wrapper::<T, A, Guard<'_, T, A>>(); }
+            w_ret
+        };
+        //@ close exists(pair(t, self));
+        unsafe { finish_write_iter_guard_drop__VeriFast_wrapper::<T, A>(); }
+        res
     }
 
     /// Frobs the head and tail sections around to handle the fact that we
@@ -8102,3 +8481,134 @@ unsafe fn slice_split_at__VeriFast_wrapper<'a, T>(s: &'a [T], mid: usize) -> (&'
 {
     s.split_at(mid)
 }
+
+unsafe fn write_iter_step__VeriFast_wrapper<T, A: Allocator>(
+    deque: &mut VecDeque<T, A>,
+    dst: WrappedIndex,
+    i: usize,
+    element: T,
+    written: &mut usize,
+)
+/*@
+req thread_token(?t) &*&
+    *deque |-> ?d0 &*& VecDeque_raw(t, d0, ?alloc_id, ?buf_ptr, ?cap, ?head, ?len0) &*&
+    *written |-> ?w0 &*& w0 + 1 <= usize::MAX &*&
+    0 <= dst.0 &*& 0 <= i &*& dst.0 + i < cap &*&
+    points_to_at_lft_::<T>(alloc_id.lft, buf_ptr + (dst.0 + i), _);
+@*/
+/*@
+ens thread_token(t) &*&
+    *deque |-> ?d1 &*& VecDeque_raw(t, d1, alloc_id, buf_ptr, cap, head, len0) &*&
+    *written |-> w0 + 1 &*&
+    points_to_at_lft::<T>(alloc_id.lft, buf_ptr + (dst.0 + i), element);
+@*/
+{
+    //@ VecDeque_raw_inv2();
+    unsafe {
+        deque.buffer_write(dst.add(i), element);
+        *written += 1;
+    }
+}
+
+unsafe fn iter_enumerate_for_each_write_iter__VeriFast_wrapper<
+    T,
+    A: Allocator,
+    I: Iterator<Item = T>,
+    F: FnMut((usize, T)),
+>(
+    iter: I,
+    f: F,
+)
+/*@
+req exists::<pair<thread_id_t, pair<*VecDeque<T, A>, pair<usize, *usize>>>>(?args) &*&
+    thread_token(fst(args)) &*&
+    *fst(snd(args)) |-> ?d0 &*&
+    VecDeque_raw(fst(args), d0, ?alloc_id, ?buf_ptr, ?cap, ?head, ?len0) &*&
+    *snd(snd(snd(args))) |-> ?w0 &*&
+    IterBound(fst(args), iter, ?max_len) &*&
+    0 <= fst(snd(snd(args))) &*& fst(snd(snd(args))) + max_len <= cap &*&
+    w0 + max_len <= usize::MAX &*&
+    array_at_lft_::<T>(alloc_id.lft, buf_ptr + fst(snd(snd(args))), max_len, _);
+@*/
+/*@
+ens thread_token(fst(args)) &*&
+    *fst(snd(args)) |-> ?d1 &*&
+    VecDeque_raw(fst(args), d1, alloc_id, buf_ptr, cap, head, len0) &*&
+    *snd(snd(snd(args))) |-> w0 + ?k &*&
+    0 <= k &*& k <= max_len &*&
+    array_at_lft::<T>(alloc_id.lft, buf_ptr + fst(snd(snd(args))), k, ?elems) &*&
+    foreach(elems, own::<T>(fst(args))) &*&
+    array_at_lft_::<T>(alloc_id.lft, buf_ptr + fst(snd(snd(args))) + k, max_len - k, _) &*&
+    IterExhausted(fst(args), k);
+@*/
+//@ on_unwind_ens false;
+//@ assume_correct
+{
+    iter.enumerate().for_each(f);
+}
+
+unsafe fn by_ref_take__VeriFast_wrapper<'a, I: Iterator>(
+    iter: &'a mut I,
+    n: usize,
+) -> core::iter::Take<ByRefSized<'a, I>>
+/*@
+req thread_token(?t) &*& *iter |-> ?it0 &*& IterBound(t, it0, ?max_len) &*&
+    0 <= n &*& n <= max_len;
+@*/
+/*@
+ens thread_token(t) &*&
+    *iter |-> ?it1 &*&
+    IterBound(t, result, n) &*&
+    IterBoundRem(t, it1, max_len, n);
+@*/
+//@ on_unwind_ens false;
+//@ assume_correct
+{
+    ByRefSized(iter).take(n)
+}
+
+unsafe fn iter_unlock__VeriFast_wrapper<I: Iterator>(iter: I) -> I
+/*@
+req thread_token(?t) &*&
+    IterBoundRem(t, iter, ?max_len, ?n) &*&
+    IterExhausted(t, ?k1) &*&
+    0 <= k1 &*& k1 <= n &*& n <= max_len;
+@*/
+/*@
+ens thread_token(t) &*&
+    result == iter &*&
+    IterBound(t, result, if k1 == n { max_len - n } else { 0 });
+@*/
+//@ on_unwind_ens false;
+//@ assume_correct
+{
+    iter
+}
+
+unsafe fn prep_write_iter_guard_drop__VeriFast_wrapper<T, A: Allocator, G>()
+/*@
+req exists::<pair<thread_id_t, pair<*VecDeque<T, A>, pair<G, usize>>>>(?args) &*&
+    *fst(snd(args)) |-> ?d0 &*&
+    VecDeque_raw(fst(args), d0, ?alloc_id, ?buf_ptr, ?cap, ?head, ?len0) &*&
+    len0 + snd(snd(snd(args))) <= cap;
+@*/
+/*@
+ens <G>.own(fst(args), fst(snd(snd(args)))) &*&
+    WriteIterGuardDropToken::<T, A>(fst(args), fst(snd(args)), alloc_id, buf_ptr, cap, head, len0, snd(snd(snd(args))));
+@*/
+//@ on_unwind_ens false;
+//@ assume_correct
+{}
+
+unsafe fn finish_write_iter_guard_drop__VeriFast_wrapper<T, A: Allocator>()
+/*@
+req exists::<pair<thread_id_t, *VecDeque<T, A>>>(?args) &*&
+    WriteIterGuardDropToken::<T, A>(fst(args), snd(args), ?alloc_id, ?buf_ptr, ?cap, ?head, ?len0, ?written);
+@*/
+/*@
+ens *snd(args) |-> ?d1 &*&
+    VecDeque_raw(fst(args), d1, alloc_id, buf_ptr, cap, head, len0 + written);
+@*/
+//@ on_unwind_ens false;
+//@ assume_correct
+{}

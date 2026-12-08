@@ -87,6 +87,8 @@ for FN in \
   "vec_deque::VecDeque::<T, A>::copy_nonoverlapping" \
   "vec_deque::VecDeque::<T, A>::wrap_copy" \
   "vec_deque::VecDeque::<T, A>::copy_slice" \
+  "vec_deque::VecDeque::<T, A>::write_iter" \
+  "vec_deque::VecDeque::<T, A>::write_iter_wrapping" \
   "vec_deque::VecDeque::<T, A>::handle_capacity_increase" \
   "vec_deque::VecDeque::<T, A>::abort_shrink" \
   "vec_deque::VecDeque::<T, A>::rotate_left_inner" \
