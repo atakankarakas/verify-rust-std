@@ -2580,8 +2580,10 @@ impl<T, A: Allocator> VecDeque<T, A> {
             // A
             // Nop
             //@ open RingBuf::<T>(alloc_id.lft, t, buf_ptr, old_capacity, head, len);
+            //@ close ParkedArrayAtLft_::<T>(alloc_id.lft, buf_ptr, head);
             //@ ptr_add_assoc::<T>(buf_ptr, head + len, old_capacity - head - len);
             //@ array_at_lft__join::<T>(buf_ptr + head + len);
+            //@ open ParkedArrayAtLft_::<T>(alloc_id.lft, buf_ptr, head);
             //@ close RingBuf::<T>(alloc_id.lft, t, buf_ptr, new_cap, head, len);
         } else {
             //@ open_points_to(self);
@@ -3496,8 +3498,10 @@ impl<T, A: Allocator> VecDeque<T, A> {
         if is_contig {
             // The deque's buffer is contiguous, so no need to copy anything around.
             //@ open RingBuf::<T>(alloc_id.lft, t, buf_ptr, target_cap, head, len);
+            //@ close ParkedArrayAtLft_::<T>(alloc_id.lft, buf_ptr, head);
             //@ ptr_add_assoc::<T>(buf_ptr, head + len, target_cap - head - len);
             //@ array_at_lft__join::<T>(buf_ptr + head + len);
+            //@ open ParkedArrayAtLft_::<T>(alloc_id.lft, buf_ptr, head);
             //@ close RingBuf::<T>(alloc_id.lft, t, buf_ptr, cap, head, len);
             return;
         }
