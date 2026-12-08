@@ -3259,8 +3259,6 @@ const impl<A: [const] Allocator> RawVecInner<A> {
 #[optimize(size)]
 #[rustc_const_unstable(feature = "const_heap", issue = "79597")]
 const fn handle_error(e: TryReserveError) -> !
-//@ req thread_token(?t);
-//@ ens false;
 {
     match e.kind() {
         CapacityOverflow => capacity_overflow(),
